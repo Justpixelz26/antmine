@@ -1,0 +1,4 @@
+import { Colony, STAGES, JOBS } from "../lib/sim/engine.ts";
+const n = +process.argv[2], hrs = +process.argv[3]; const c = new Colony(7); c.schedule([{ tick: 8, type: "spawn", n }]); let s = 0; const t0 = Date.now();
+for (let m = 1; m <= hrs * 60; m++) { c.run(m * 240); if (c.stage !== s) { s = c.stage; console.log(`${(m / 60).toFixed(2)}h stage ${s} ${STAGES[s - 1]}`); } if (m % Math.ceil(hrs * 60 / 8) === 0) { const h: Record<number, number> = {}; for (let a = 0; a < c.n; a++) h[c.st[a]] = (h[c.st[a]] || 0) + 1; console.log(`${(m / 60).toFixed(1)}h`, "stock", c.stock.join(","), "jobs", c.done.reduce((a, b) => a + b, 0), "/", JOBS.length, c.digJob?.id, c.buildJob?.id, c.prog, c.got.join(","), "rate", c.prod.at(-1), JSON.stringify(h), (c.stageProgress * 100).toFixed(0) + "%"); } }
+console.log("ms per 1000 ticks", ((Date.now() - t0) / (hrs * 14.4)).toFixed(1), c.log.slice(-4));
