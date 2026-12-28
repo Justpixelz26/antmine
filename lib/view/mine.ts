@@ -132,9 +132,11 @@ export class Mine {
   private fit() { const sw = this.app.screen.width, sh = this.app.screen.height; return { min: Math.max(sw / W, 0.16), max: 2.2, wide: Math.max(sw / W, Math.min(sw / 1900, sh / 1000)), sw, sh }; }
   private stops() {
     const { sw, sh, wide } = this.fit(), tall = sw < 760, z = tall ? sw / 1250 : Math.max(wide, sw / 2300); const at = (u: number, row: number, k = 1) => ({ x: (u + GW / 2) * PX - (tall ? 0 : (sw * 0.17) / (z * k)), y: row * PX + (tall ? (sh * 0.13) / (z * k) : 0), z: z * k });
-    return [{ x: W / 2 - (tall ? 0 : (sw * 0.21) / z), y: 24 * PX - (tall ? sh * 0.10 : sh * 0.06) / z, z }, at(0, 41, 0.96), at(REGIONS[RID.queen].cx + 6, rowOf(REGIONS[RID.queen].cy), 1.35), at(this.busy(), this.busyRow(), 1.1), at(0, 88, 0.8), { x: W / 2, y: 60 * PX, z: Math.max(sw / W, z * 0.8) }];
+    return [{ x: W / 2 - (tall ? 0 : (sw * 0.21) / z), y: tall ? 285 + (sh / 2 - this.under()) / z : 24 * PX - (sh * 0.06) / z, z }, at(0, 41, 0.96), at(REGIONS[RID.queen].cx + 6, rowOf(REGIONS[RID.queen].cy), 1.35), at(this.busy(), this.busyRow(), 1.1), at(0, 88, 0.8), { x: W / 2, y: 60 * PX, z: Math.max(sw / W, z * 0.8) }];
   }
   private busy() { const j = this.info?.dig ?? this.info?.build; return j ? REGIONS[RID[j.room]].cx * 0.8 : 24; } private busyRow() { const j = this.info?.dig ?? this.info?.build; return j ? rowOf(REGIONS[RID[j.room]].cy) : 62; }
+  /** On a phone the headframe starts just below the title block, however tall the browser makes it. */
+  private under() { const t = this.host.parentElement?.querySelector<HTMLElement>(".title"); return t ? t.offsetTop + t.offsetHeight + 14 : this.app.screen.height * 0.45; }
   private keys: ReturnType<Mine["stops"]> | null = null;
   private camera(dt: number) {
     if (this.mode === "intro") { this.introP = this.reduce ? this.introTo : lerp(this.introP, this.introTo, 1 - Math.exp(-dt * 4.2)); if (!this.keys || this.introTo < 0.02) this.keys = this.stops(); const k = this.keys, i = clamp(Math.floor(this.introP), 0, 4), t = ease(clamp(this.introP - i, 0, 1)), a = k[i], b = k[i + 1]; this.cam.x = this.to.x = lerp(a.x, b.x, t); this.cam.y = this.to.y = lerp(a.y, b.y, t); this.cam.z = this.to.z = Math.exp(lerp(Math.log(a.z), Math.log(b.z), t)); this.hooks.intro(this.introP); if (this.introP > 4.985) this.free(); }
