@@ -33,6 +33,7 @@ export class Mine {
   constructor(host: HTMLElement, hooks: Hooks) { this.host = host; this.hooks = hooks; this.reduce = matchMedia("(prefers-reduced-motion: reduce)").matches; this.low = (navigator.hardwareConcurrency ?? 8) <= 4 || Math.min(screen.width, screen.height) < 500; this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }); this.worker.onmessage = (e) => this.message(e.data); }
   post(m: unknown) { this.worker.postMessage(m); }
   async start() {
+    const probe = document.createElement("canvas").getContext("webgl2"); if (!probe) throw new Error("WebGL 2 is not available"); probe.getExtension("WEBGL_lose_context")?.loseContext();
     const dpr = Math.min(window.devicePixelRatio || 1, this.low ? 1.75 : 2);
     await this.app.init({ preference: "webgl", resizeTo: this.host, resolution: dpr, autoDensity: true, backgroundAlpha: 0, antialias: false, powerPreference: "high-performance" });
     if (this.dead) return this.app.destroy(true); this.host.appendChild(this.app.canvas); this.app.stage.addChild(this.world); this.app.ticker.maxFPS = 60;

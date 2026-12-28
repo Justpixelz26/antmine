@@ -33,7 +33,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
   const demo = state?.mode === "demo", waiting = state?.mode === "waiting", m = state?.money ?? null; const to = (p: number) => { if (mine.current) mine.current.introTo = p; }, skip = () => { mine.current?.goLevel(1); };
   const toggle = (p: Panel) => { setPick(null); setPanel((q) => (q === p ? null : p)); };
   return (
-    <main className={free ? "free" : "intro"} data-ready={ready}>
+    <main className={`${free ? "free" : "intro"}${noGl ? " still" : ""}`} data-ready={ready}>
       <div className="sky" aria-hidden="true" /><div ref={host} className="mine" role="img" aria-label="Live cutaway view of the ant mine" /><div className="shade" aria-hidden="true" />
       <header className="top">
         <button className="brand" onClick={() => { setPanel(null); setPick(null); mine.current?.intro(0); }} aria-label="Antmine, back to the surface"><img src="/logo.webp" alt="" width={411} height={291} /><span translate="no">antmine</span></button>
@@ -53,7 +53,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
         {panel === "how" && <How mint={mint} />}{panel === "payouts" && <Payouts money={m} mode={state?.mode ?? null} />}{panel === "log" && info && <LogList info={info} />}
         {panel === "colony" && info && <div className="stack"><Chain money={m} mode={state?.mode ?? null} open={() => setPanel("payouts")} /><Colony info={info} demo={demo} go={(id) => { setPanel(null); mine.current?.goRoom(id); }} log={() => setPanel("log")} /></div>}</div>}
       {catching > 0 && <p className="toast" role="status">Catching up with the colony…</p>}{err && <p className="toast" role="status">{err} Trying again.</p>}
-      {noGl && <div className="nogl"><p>This browser can't draw the mine. Turn on hardware acceleration or try another browser. How it works and Payouts still open here.</p></div>}
+      {noGl && <div className="nogl"><img src="/world/still.webp" alt="The Antmine from the grass down to the great pit" width={1440} height={2070} /><p>This browser can't run the live mine, so here is a picture of it. For the real thing, turn on hardware acceleration or open this page in Chrome or Safari.</p></div>}
       {!ready && <div className="loading" aria-hidden="true"><img src="/logo.webp" alt="" /></div>}
     </main>
   );
