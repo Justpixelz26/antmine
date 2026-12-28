@@ -84,7 +84,7 @@ export class Mine {
   private remask() {
     if (!this.open || !this.info) return; const built = this.info.built, b = this.info.build, d = this.first;
     for (let c = 0; c < GW * GH; c++) { const i = this.own[c]; let dug = 0, lit = 0; if (((c / GW) | 0) < 24) { dug = lit = 1; } else if (i >= 0) { const r = R[i], e = this.edge[c]; if (this.open[i]) { dug = 1; lit = r < 0 || built[r] ? 1 : b && b.type === "build" && RID[b.room] === r ? b.share * 0.55 : 0; } if (e > 1) dug = e === 2 ? 0.14 : 0; this.mask[c * 4 + 2] = r < 0 ? 0 : r; } this.want[c * 2] = dug; this.want[c * 2 + 1] = lit; if (d) { this.has[c * 2] = dug; this.has[c * 2 + 1] = lit; } }
-    this.first = false; this.fade(1);
+    this.first = false; this.fade(1); this.maskSrc?.update(); // always resend: the first map can land after the first picture was drawn
   }
   private fade(k: number) { let ch = false; for (let c = 0, n = GW * GH; c < n; c++) for (let j = 0; j < 2; j++) { const q = c * 2 + j, e = this.want[q] - this.has[q]; if (e) { this.has[q] = Math.abs(e) < 0.01 ? this.want[q] : this.has[q] + e * k * (j ? 0.35 : 1); ch = true; } this.mask[c * 4 + j] = this.has[q] * 255; } if (ch) this.maskSrc?.update(); }
   private crowd(f: Frame) {
