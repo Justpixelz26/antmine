@@ -2,7 +2,7 @@
 import bs58 from "bs58"; import { PublicKey } from "@solana/web3.js";
 import pump from "./idl/pump.json" with { type: "json" }; import amm from "./idl/pump_amm.json" with { type: "json" };
 export const PUMP = pump.program, AMM = amm.program, WSOL = "So11111111111111111111111111111111111111112";
-type T = string | { vec: T } | { defined: { name: string } } | { option: T };
+type T = string | { array: [T, number] } | { vec: T } | { defined: { name: string } } | { option: T };
 type Idl = { program: string; events: Record<string, number[]>; accounts: Record<string, number[]>; types: Record<string, { name: string; type: T }[]> };
 export type Rec = Record<string, any>;
 class Short extends Error {}
@@ -11,6 +11,7 @@ class Reader {
   take(n: number) { if (this.o + n > this.b.length) throw new Short(); const s = this.b.subarray(this.o, this.o + n); this.o += n; return s; }
   read(t: T, idl: Idl): any {
     if (typeof t === "object") {
+      if ("array" in t) return Array.from({ length: t.array[1] }, () => this.read(t.array[0], idl));
       if ("vec" in t) { const n = this.take(4).readUInt32LE(); if (n > 4096) throw new Short(); return Array.from({ length: n }, () => this.read(t.vec, idl)); }
       if ("option" in t) return this.take(1)[0] ? this.read(t.option, idl) : null;
       return fields(idl.types[t.defined.name], this, idl, false);
@@ -39,7 +40,7 @@ export function decodeEvent(program: string, data: Buffer): { name: string; data
   for (const [name, d] of Object.entries(idl.events)) if (same(data, d, 8)) return { name, data: fields(idl.types[name], new Reader(data.subarray(16)), idl) };
   return null;
 }
-export function decodeAccount(kind: "BondingCurve" | "Pool", data: Buffer): Rec | null {
+export function decodeAccount(kind: "BondingCurve" | "Pool" | "Global", data: Buffer): Rec | null {
   const idl = (kind === "Pool" ? amm : pump) as unknown as Idl; if (!same(data, idl.accounts[kind])) return null; return fields(idl.types[kind], new Reader(data.subarray(8)), idl);
 }
 const pda = (seeds: (Buffer | Uint8Array)[], program: string) => PublicKey.findProgramAddressSync(seeds, new PublicKey(program))[0].toBase58();
@@ -47,6 +48,8 @@ export function addresses(mint: string) {
   const m = new PublicKey(mint).toBuffer(); const auth = new PublicKey(pda([Buffer.from("pool-authority"), m], PUMP)).toBuffer();
   return { curve: pda([Buffer.from("bonding-curve"), m], PUMP), rewards: pda([Buffer.from("holder-rewards"), m], PUMP), pool: pda([Buffer.from("pool"), Buffer.from([0, 0]), auth, m, new PublicKey(WSOL).toBuffer()], AMM) };
 }
+/** Coins that Pump.fun has just paid holders of, newest first. */
+export const paidMints = (tx: RawTx) => { const keys = [...tx.transaction.message.accountKeys, ...(tx.meta?.loadedAddresses?.writable ?? []), ...(tx.meta?.loadedAddresses?.readonly ?? [])]; return tx.transaction.message.instructions.filter((ix) => keys[ix.programIdIndex] === PUMP && same(Buffer.from(bs58.decode(ix.data)), DISTRIBUTE) && keys[ix.accounts[5]] === WSOL).map((ix) => keys[ix.accounts[2]]); };
 export type Trade = { sig: string; idx: number; slot: number; time: number; venue: "curve" | "pool"; buy: boolean; trader: string; sol: string; fee: string; bps: number };
 export type Payout = { sig: string; idx: number; slot: number; time: number; total: string; recipients: number; list: { wallet: string; lamports: string }[] };
 export type RawTx = { slot: number; blockTime: number | null; meta: { err: unknown; innerInstructions?: { index: number; instructions: Ix[] }[] | null; loadedAddresses?: { writable: string[]; readonly: string[] } } | null; transaction: { signatures: string[]; message: { accountKeys: string[]; instructions: Ix[] } } };
