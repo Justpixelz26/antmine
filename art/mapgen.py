@@ -84,6 +84,11 @@ for v in range(int(SKY)-1,int(VT)):
         if best: nodes[(u,v)]=best
         if v==int(SKY)-1 and (u,v) in nodes: nodes[(u,v-1)]=(-1,2,4.5,0)
     
+for v in {k[1] for k in nodes}:   # bridge the small notches where a gallery meets its room
+    xs=sorted(u for (u,w) in nodes if w==v and nodes[(u,w)][1]==0)
+    for a,b in zip(xs,xs[1:]):
+        if 1<b-a<=5:
+            for u in range(a+1,b): nodes[(u,v)]=nodes[(a,v)]
 for _ in range(3):
     add={}
     for (u,v),q in nodes.items():

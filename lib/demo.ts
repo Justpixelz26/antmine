@@ -1,6 +1,6 @@
 import { hash, type Ev } from "./sim/engine.ts";
 /** The demo colony before launch. Its hatchings and payouts are invented test data and are always labelled that way. */
-export const DEMO = "demo-1", DEMO_SEED = 11, DEMO_HEADSTART = 5 * 14400;
+export const DEMO = "demo-2", DEMO_SEED = 11, DEMO_HEADSTART = 5 * 14400;
 /** Same answer everywhere for the same tick, so the demo is shared too. */
 export function demoEvents(from: number, to: number): Ev[] {
   const o: Ev[] = [];

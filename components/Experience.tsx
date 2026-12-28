@@ -37,7 +37,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
       <div className="sky" aria-hidden="true" /><div ref={host} className="mine" role="img" aria-label="Live cutaway view of the ant mine" /><div className="shade" aria-hidden="true" />
       <header className="top">
         <button className="brand" onClick={() => { setPanel(null); setPick(null); mine.current?.intro(0); }} aria-label="Antmine, back to the surface"><img src="/logo.webp" alt="" width={411} height={291} /><span>antmine</span></button>
-        {demo && <p className="demo">Demo colony, test data</p>}{waiting && <p className="demo">{state?.note}</p>}
+        {demo && <p className="demo">Demo<span> colony</span>, test data</p>}{waiting && <p className="demo">{state?.note}</p>}
         <nav><button onClick={() => toggle("how")} aria-expanded={panel === "how"}>How it works</button><button onClick={() => toggle("payouts")} aria-expanded={panel === "payouts"}>Payouts</button>{x && <a href={`https://x.com/${x}`} target="_blank" rel="noreferrer">X</a>}{mint && <a className="buy" href={`https://pump.fun/coin/${mint}`} target="_blank" rel="noreferrer">Buy on Pump.fun</a>}</nav>
       </header>
       <div className="title" ref={title}><h1>Antmine</h1><p>Every trade grows the colony. Real trading fees reward its holders.</p><div className="go"><button className="primary" onClick={() => to(1)}>Go underground</button><button className="plain" onClick={skip}>Skip to the live mine</button></div>{mint ? <Address mint={mint} /> : <p className="soon">ANTMINE hasn't launched yet. The contract address will appear here.</p>}</div>

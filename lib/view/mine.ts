@@ -1,14 +1,17 @@
 import { Application, Assets, BufferImageSource, Container, Graphics, Mesh, MeshGeometry, Particle, ParticleContainer, Rectangle, Shader, Sprite, Texture } from "pixi.js";
 import { FLOOR, K, META, N, R, REGIONS, RID, STOPS, X, Y, rowOf, shaftX } from "../sim/world.ts"; import { Colony, S } from "../sim/engine.ts"; import { EDGE, GH, GW, OWNER } from "./owner.ts"; import type { Info } from "./worker.ts";
 const PX = META.s, W = META.w, H = META.h, A = "/world/";
-const VERT = `in vec2 aPosition; in vec2 aUV; out vec2 vUV; out vec2 vW; uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;
+const VERT = `#version 300 es
+in vec2 aPosition; in vec2 aUV; out vec2 vUV; out vec2 vW; uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;
 void main(){ mat3 m = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix; gl_Position = vec4((m * vec3(aPosition,1.)).xy,0.,1.); vUV=aUV; vW=aPosition; }`;
 // Three renders of the same mine are blended by what the ants have done: solid earth, bare tunnel, finished room.
-const FRAG = `in vec2 vUV; in vec2 vW; out vec4 o; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uC; uniform sampler2D uMask; uniform float uTime; uniform vec2 uGrid; uniform float uFx;
+const FRAG = `#version 300 es
+precision highp float;
+in vec2 vUV; in vec2 vW; out vec4 o; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uC; uniform sampler2D uMask; uniform float uTime; uniform vec2 uGrid; uniform float uFx;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){ vec4 a=texture(uA,vUV), b=texture(uB,vUV), c=texture(uC,vUV); vec4 m=texture(uMask,vW/${PX.toFixed(1)}/uGrid);
- float g=n(vW*.055)*.6+n(vW*.19)*.4; float d=smoothstep(.40,.60,m.r+(g-.5)*.62*uFx); float l=smoothstep(.12,.88,m.g*1.15+(g-.5)*.3);
+ float g=n(vW*.055)*.6+n(vW*.19)*.4; float d=smoothstep(.40,.60,m.r+(g-.5)*.62*uFx*min(1.,4.*m.r*(1.-m.r)+.12)); float l=smoothstep(.12,.88,m.g*1.15+(g-.5)*.3);
  vec4 dug=mix(vec4(b.rgb*.74,b.a),c,l); float room=floor(m.b*255.+.5); float fl=1.+uFx*.035*sin(uTime*2.1+room*1.7)*l+uFx*.02*(n(vec2(uTime*7.,room))-.5)*l; dug.rgb*=fl;
  vec4 r=mix(a,dug,d); float rim=d*(1.-d)*4.*step(vW.x*0.+24.*${PX.toFixed(1)},vW.y); r.rgb+=rim*vec3(.10,.055,.03)*uFx; o=vec4(r.rgb*r.a,r.a); }`;
 export type Pick = { kind: "ant"; id: number } | { kind: "room"; id: string } | null;
@@ -79,7 +82,7 @@ export class Mine {
   }
   private remask() {
     if (!this.open || !this.info) return; const built = this.info.built, b = this.info.build, d = this.first;
-    for (let c = 0; c < GW * GH; c++) { const i = this.own[c]; let dug = 0, lit = 0; if (((c / GW) | 0) < 24) { dug = lit = 1; } else if (i >= 0) { const r = R[i], e = this.edge[c]; if (this.open[i]) { dug = 1; lit = r < 0 || built[r] ? 1 : b && b.type === "build" && RID[b.room] === r ? b.share * 0.55 : 0; } if (e > 1 && !lit) dug *= 0.4; this.mask[c * 4 + 2] = r < 0 ? 0 : r; } this.want[c * 2] = dug; this.want[c * 2 + 1] = lit; if (d) { this.has[c * 2] = dug; this.has[c * 2 + 1] = lit; } }
+    for (let c = 0; c < GW * GH; c++) { const i = this.own[c]; let dug = 0, lit = 0; if (((c / GW) | 0) < 24) { dug = lit = 1; } else if (i >= 0) { const r = R[i], e = this.edge[c]; if (this.open[i]) { dug = 1; lit = r < 0 || built[r] ? 1 : b && b.type === "build" && RID[b.room] === r ? b.share * 0.55 : 0; } if (e > 1) dug = e === 2 ? 0.14 : 0; this.mask[c * 4 + 2] = r < 0 ? 0 : r; } this.want[c * 2] = dug; this.want[c * 2 + 1] = lit; if (d) { this.has[c * 2] = dug; this.has[c * 2 + 1] = lit; } }
     this.first = false; this.fade(1);
   }
   private fade(k: number) { let ch = false; for (let c = 0, n = GW * GH; c < n; c++) for (let j = 0; j < 2; j++) { const q = c * 2 + j, e = this.want[q] - this.has[q]; if (e) { this.has[q] = Math.abs(e) < 0.01 ? this.want[q] : this.has[q] + e * k * (j ? 0.35 : 1); ch = true; } this.mask[c * 4 + j] = this.has[q] * 255; } if (ch) this.maskSrc?.update(); }
@@ -96,7 +99,7 @@ export class Mine {
     const sharp = z * this.app.renderer.resolution > 0.62; let hi = 0;
     for (const t of this.tiles) { const v = t.c * 1024 < x1 && t.c * 1024 + 1024 > x0 && t.r * 736 < y1 && t.r * 736 + 736 > y0; t.mesh.renderable = v; if (v) { t.used = this.time; t.mesh.shader!.resources.u.uniforms.uTime = this.time; if (sharp) void this.sharpen(t); } if (t.hi) hi++; }
     if (hi > (this.low ? 8 : 20)) { const o = this.tiles.filter((t) => t.hi && this.time - t.used > 3).sort((a, b) => a.used - b.used)[0]; if (o) this.blur(o); }
-    const f = this.cur; if (!f) return; const p = this.prev, now = Date.now(), u = clamp((now - f.at) / 250 + 0.0, 0, 1), fr = Math.floor(this.time * 13), slow = Math.floor(this.time * 7), a0 = [0, 0], a1 = [0, 0], tiny = z < 0.2; const built = this.info?.built; this.loads.visible = !tiny; let dusty = 0;
+    const f = this.cur; if (!f) return; if (this.pa.length < f.n) this.crowd(f); const p = this.prev, now = Date.now(), u = clamp((now - f.at) / 250 + 0.0, 0, 1), fr = Math.floor(this.time * 13), slow = Math.floor(this.time * 7), a0 = [0, 0], a1 = [0, 0], tiny = z < 0.2; const built = this.info?.built; this.loads.visible = !tiny; let dusty = 0;
     for (let a = 0; a < f.n; a++) {
       const i = f.node[a], q = this.pa[a]; this.spot(a, i, a1); const j = p && a < p.n ? p.node[a] : i; let x = a1[0], y = a1[1]; const mv = j !== i; if (mv) { this.spot(a, j, a0); x = lerp(a0[0], x, u); y = lerp(a0[1], y, u); }
       this.pos[a * 2] = x; this.pos[a * 2 + 1] = y; if (x < x0 || x > x1 || y < y0 || y > y1) { q.x = -9999; this.pl[a].x = -9999; this.pg[a].x = -9999; continue; }
@@ -128,7 +131,7 @@ export class Mine {
   private fit() { const sw = this.app.screen.width, sh = this.app.screen.height; return { min: Math.max(sw / W, 0.16), max: 2.2, wide: Math.max(sw / W, Math.min(sw / 1900, sh / 1000)), sw, sh }; }
   private stops() {
     const { sw, sh, wide } = this.fit(), tall = sw < 760, z = tall ? sw / 1250 : Math.max(wide, sw / 2300); const at = (u: number, row: number, k = 1) => ({ x: (u + GW / 2) * PX - (tall ? 0 : (sw * 0.17) / (z * k)), y: row * PX + (tall ? (sh * 0.13) / (z * k) : 0), z: z * k });
-    return [{ x: W / 2 + (tall ? 0 : 0), y: 24 * PX - (tall ? sh * 0.10 : sh * 0.06) / z, z }, at(0, 41, 0.96), at(REGIONS[RID.queen].cx + 6, rowOf(REGIONS[RID.queen].cy), 1.35), at(this.busy(), this.busyRow(), 1.1), at(0, 88, 0.8), { x: W / 2, y: 60 * PX, z: Math.max(sw / W, z * 0.8) }];
+    return [{ x: W / 2 - (tall ? 0 : (sw * 0.21) / z), y: 24 * PX - (tall ? sh * 0.10 : sh * 0.06) / z, z }, at(0, 41, 0.96), at(REGIONS[RID.queen].cx + 6, rowOf(REGIONS[RID.queen].cy), 1.35), at(this.busy(), this.busyRow(), 1.1), at(0, 88, 0.8), { x: W / 2, y: 60 * PX, z: Math.max(sw / W, z * 0.8) }];
   }
   private busy() { const j = this.info?.dig ?? this.info?.build; return j ? REGIONS[RID[j.room]].cx * 0.8 : 24; } private busyRow() { const j = this.info?.dig ?? this.info?.build; return j ? rowOf(REGIONS[RID[j.room]].cy) : 62; }
   private keys: ReturnType<Mine["stops"]> | null = null;
@@ -138,7 +141,7 @@ export class Mine {
     this.hooks.view(this.cam.y / PX, this.mode === "free");
   }
   private bound() { const { min, max, sw, sh } = this.fit(); this.to.z = clamp(this.to.z, min, max); const hw = sw / 2 / this.to.z, hh = sh / 2 / this.to.z; this.to.x = hw * 2 >= W ? W / 2 : clamp(this.to.x, hw, W - hw); this.to.y = clamp(this.to.y, Math.min(hh * 0.55, H / 2), Math.max(H / 2, H - hh)); }
-  free() { if (this.mode === "free") return; this.mode = "free"; this.introP = this.introTo = 5; this.hooks.view(this.cam.y / PX, true); } intro(p: number) { this.mode = "intro"; this.follow = this.sel = -1; this.introTo = p; }
+  free() { if (this.mode === "free") return; this.mode = "free"; this.introP = this.introTo = 5; this.hooks.intro(6); this.hooks.view(this.cam.y / PX, true); } intro(p: number) { this.mode = "intro"; this.follow = this.sel = -1; this.introTo = p; }
   nudge(p: number) { this.introTo = clamp(this.introTo + p, 0, 5); }
   goLevel(l: number) { this.free(); this.follow = -1; const { sw, sh } = this.fit(); this.to = l === 0 ? { x: W / 2, y: 20 * PX, z: Math.max(sw / 2400, sw / W) } : { x: W / 2, y: rowOf(1.5 + (l - 0.5) * 27.6) * PX, z: Math.max(sw / W, Math.min(sw / 2200, sh / 1050)) }; if (sw < 760 && l) this.to.z = sw / 1700; }
   goRoom(id: string) { this.free(); this.follow = -1; const r = REGIONS[RID[id]]; const { sw } = this.fit(); this.to = { x: (r.cx + GW / 2) * PX, y: rowOf(r.cy) * PX, z: clamp(sw / ((r.w + 14) * PX), sw / W, 1.3) }; }

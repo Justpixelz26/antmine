@@ -118,7 +118,7 @@ export class Colony {
   private goals(key: string): number[] {
     const [k, a] = key.split(":"); const r = +a;
     if (k === "vein") return FACES[r]; if (k === "site" || k === "post") return FLOOR[r].length > 40 ? FLOOR[r].filter((_, i) => i % 3 === 0) : FLOOR[r];
-    if (k === "queen") return FLOOR[RID.queen]; if (k === "depot") return FLOOR[RID.depot];
+    if (k === "rest") return ["depot", "queen", "mess", "workshop", "railyard", "silo", "pump"].flatMap((q) => FLOOR[RID[q]]); if (k === "queen") return FLOOR[RID.queen]; if (k === "depot") return FLOOR[RID.depot];
     const stops = STOPS.filter((_, l) => l > 0 && this.railTo(l + 1));
     if (k === "drop") return [...FLOOR[RID.depot], ...stops]; // depot, or the closest rail stop
     return [...HEAP, ...stops]; // heap
@@ -206,7 +206,8 @@ export class Colony {
       const cs = this.costOf(b); let open = 0; cs.forEach((q, k) => { open += Math.min(Math.max(0, q - this.sent[k]), this.stock[k]); });
       push(S.FETCH, b.r, Math.min(open, Math.ceil(n * 0.4)), 1000, "depot");
       const ready = this.got.reduce((p, q) => p + q, 0), tot = cs.reduce((p, q) => p + q, 0) || 1;
-      if (this.prog < this.workOf(b) * ready / tot) push(S.BUILD, b.r, Math.min(FLOOR[b.r].length, Math.ceil(n * 0.3)), 950, `site:${b.r}`);
+      // Builders only gather when the delivered materials give them something to do; otherwise they would crowd out the carriers.
+      const todo = Math.floor(this.workOf(b) * ready / tot) - this.prog; if (ready >= tot || todo > 60) push(S.BUILD, b.r, Math.min(FLOOR[b.r].length, Math.ceil(n * 0.3)), 950, `site:${b.r}`);
     }
     const w = this.wanted(); let sum = 0; const vs = VEINS.filter((v) => this.isOpen(v.r) && this.seam[v.r] > 0); for (const v of vs) sum += w[v.res];
     for (const v of vs) push(S.TO_MINE, v.r, Math.max(2, Math.ceil(n * 0.9 * w[v.res] / sum)), 500 + Math.min(200, w[v.res]), `vein:${v.r}`);
@@ -227,10 +228,10 @@ export class Colony {
       const have = this.cnt.get(j.key) || 0; if (have >= j.q) continue; const d = this.field(j.field)[i]; if (d === FAR) continue;
       const v = Math.floor((j.w * (100 + Math.floor(100 * (j.q - have) / j.q)) * 64) / (64 + d)) + hash(a, j.key + this.tick) % 9000; if (v > bs) { bs = v; b = j; }
     }
-    if (!b) { this.wander(a); return; }
+    if (!b || !bs) { this.wander(a); return; }
     this.set(a, b.st, b.r);
   }
-  private wander(a: number) { if (hash(a, this.tick) % 3) return; const d = hash(a, this.tick >> 3) & 7, j = NB[this.node[a] * 8 + d]; if (j >= 0 && !this.hp[j] && this.occ[j] < 2) this.move(a, j, d); }
+  private wander(a: number) { if (REGIONS[Math.max(0, R[this.node[a]])].kind === "spine" || this.occ[this.node[a]] > 2) { this.walk(a, this.field("rest")); return; } if (hash(a, this.tick) % 3) return; const d = hash(a, this.tick >> 3) & 7, j = NB[this.node[a] * 8 + d]; if (j >= 0 && !this.hp[j] && this.occ[j] < 2) this.move(a, j, d); }
   private move(a: number, j: number, d: number) { this.occ[this.node[a]]--; this.occ[j]++; this.node[a] = j; this.dir[a] = d; }
   /** One step downhill, preferring quieter cells so traffic spreads over the tunnel. */
   private walk(a: number, f: Uint16Array): boolean {
@@ -242,7 +243,12 @@ export class Colony {
     }
     if (b >= 0) this.move(a, b, bd); return false;
   }
-  private drop(a: number) { if (this.st[a] === S.FETCH && this.load[a] === 0 && this.tm[a]) this.sent[this.tm[a] - 1]--; this.load[a] = 0; this.tm[a] = 0; this.set(a, S.IDLE, 0); }
+  /** Standing workers shuffle apart so a crew fills the room instead of one square. */
+  private spread(a: number, t: number) {
+    const i = this.node[a]; if (this.occ[i] < 2 || (t + a) % 3) return; const h = hash(a, t) & 7; let b = -1, bo = this.occ[i] - 1, bd = 0;
+    for (let k = 0; k < 8; k++) { const d = (h + k) & 7, j = NB[i * 8 + d]; if (j >= 0 && !this.hp[j] && R[j] === R[i] && COST[j] <= COST[i] && this.occ[j] < bo) { bo = this.occ[j]; b = j; bd = d; } } if (b >= 0) this.move(a, b, bd);
+  }
+  private drop(a: number) { if (this.st[a] === S.FETCH && this.load[a] === 0 && this.tm[a]) this.sent[this.tm[a] - 1]--; if (this.st[a] === S.DELIVER && this.load[a] > 1) { this.sent[this.load[a] - 2]--; this.stock[this.load[a] - 2]++; } this.load[a] = 0; this.tm[a] = 0; this.set(a, S.IDLE, 0); }
   private bank(i: number, k: number) {
     // Delivered to the storehouse, or tipped into the wagon at a rail stop.
     if (this.R(i) === RID.depot) { this.stock[k]++; this.total[k]++; this.prodNow++; return; }
@@ -294,7 +300,7 @@ export class Colony {
       }
       case S.DIRT: if (this.walk(a, this.field("heap"))) { this.load[a] = 0; this.spoil++; this.hauled[a]++; if (this.dig >= 0 && JOBS[this.dig].r === r) this.st[a] = S.TO_DIG; else this.set(a, S.IDLE, 0); } return;
       case S.TO_MINE: if (this.seam[r] <= 0) return this.drop(a); if (this.walk(a, this.field(`vein:${r}`))) { this.st[a] = S.MINE; this.tm[a] = 10 + REGIONS[r].level * 5; this.dir[a] = 6; } return;
-      case S.MINE: if (--this.tm[a] > 0) return; if (this.seam[r] <= 0) return this.drop(a); this.seam[r]--; this.mined[a]++; this.load[a] = 2 + VEINS.find((v) => v.r === r)!.res; this.st[a] = S.ORE; return;
+      case S.MINE: if (--this.tm[a] > 0) { if (this.occ[i] > 2) this.spread(a, t); return; } if (this.seam[r] <= 0) return this.drop(a); this.seam[r]--; this.mined[a]++; this.load[a] = 2 + VEINS.find((v) => v.r === r)!.res; this.st[a] = S.ORE; return;
       case S.ORE: if (this.walk(a, this.field("drop"))) { this.bank(this.node[a], this.load[a] - 2); this.load[a] = 0; this.hauled[a]++; if (hash(a, t) % 4) this.st[a] = S.TO_MINE; else this.set(a, S.IDLE, 0); } return;
       case S.FETCH: {
         const b = this.buildJob; if (!b || b.r !== r) return this.drop(a);
@@ -306,15 +312,15 @@ export class Colony {
         if (this.walk(a, this.field(`site:${r}`))) { this.got[this.load[a] - 2]++; this.load[a] = 0; this.hauled[a]++; this.set(a, S.BUILD, r); this.tm[a] = 40; } return;
       }
       case S.BUILD: {
-        const b = this.buildJob; if (!b || b.r !== r) return this.drop(a); if (!this.walk(a, this.field(`site:${r}`))) return;
+        const b = this.buildJob; if (!b || b.r !== r) return this.drop(a); if (R[i] !== r || COST[i] > 1) { this.walk(a, this.field(`site:${r}`)); return; } this.spread(a, t);
         const cs = this.costOf(b), tot = cs.reduce((p, q) => p + q, 0) || 1, g = this.got.reduce((p, q) => p + q, 0), W = this.workOf(b);
         if (this.prog >= Math.floor(W * g / tot) && g < tot) return this.drop(a); this.prog++; if (hash(a, t) % 12 === 0) this.dir[a] = hash(a, t + 1) & 7;
         if (g >= tot && this.prog >= W) this.finishBuild(); else if (this.tm[a] && --this.tm[a] === 0) this.drop(a); return;
       }
       case S.TO_POST: if (this.walk(a, this.field(`post:${r}`))) { this.st[a] = S.OPERATE; this.tm[a] = 200; this.dir[a] = 6; } return;
-      case S.OPERATE: this.crew[r] = (this.crew[r] || 0) + 1; if (--this.tm[a] <= 0) this.drop(a); return;
+      case S.OPERATE: this.spread(a, t); this.crew[r] = (this.crew[r] || 0) + 1; if (--this.tm[a] <= 0) this.drop(a); return;
       case S.TO_QUEEN: if (this.walk(a, this.field("queen"))) { this.st[a] = S.TEND; this.tm[a] = 120; } return;
-      case S.TEND: if (--this.tm[a] <= 0) return this.drop(a); if (hash(a, t) % 10 === 0) this.wander(a); return;
+      case S.TEND: if (--this.tm[a] <= 0) return this.drop(a); this.spread(a, t); if (hash(a, t) % 10 === 0) this.wander(a); return;
     }
   }
   run(to: number) { while (this.tick < to) this.step(); }
