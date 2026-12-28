@@ -17,6 +17,6 @@ export class Rpc {
     }
   }
   signatures(address: string, o: { before?: string; until?: string; limit?: number }) { return this.call<{ signature: string; slot: number; err: unknown; blockTime: number | null }[]>("getSignaturesForAddress", [address, { limit: 1000, ...o, commitment: "finalized" }]); }
-  tx(sig: string) { return this.call<RawTx | null>("getTransaction", [sig, { encoding: "json", commitment: "finalized", maxSupportedTransactionVersion: 0 }]); }
+  tx(sig: string) { return this.call<RawTx | null>("getTransaction", [sig, { encoding: "json", commitment: "finalized", maxSupportedTransactionVersion: 1 }]); }
   async account(a: string) { const r = await this.call<{ value: { data: [string, string]; owner: string } | null }>("getAccountInfo", [a, { encoding: "base64", commitment: "finalized" }]); return r.value && { owner: r.value.owner, data: Buffer.from(r.value.data[0], "base64") }; }
 }
