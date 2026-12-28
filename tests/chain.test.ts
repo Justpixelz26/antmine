@@ -63,7 +63,7 @@ test("downtime, RPC errors and graduation lose nothing", { ...opt, timeout: 1800
   const w = pk().toBase58(); r.put(A.rewards, tx(sigOf(), 9000, s(), pay(s(), [w, pk().toBase58()], [400, 600]))); r.tick(3 * 3600_000); r.setFail(25);
   for (let i = 0; i < 4; i++) { await runKeeper(r.deps, MINT); r.tick(60000); } const m = await r.money(); assert.equal(+m.waiting, 0); assert.equal(+m.totals.trades, 2500); assert.equal(+m.totals.fee_lamports, 2_700_000_000); assert.equal(+m.totals.paid_lamports, 1000);
   const h = await r.db<any>("wallet", { p_mint: MINT, p_wallet: w }); assert.equal(h.total, "400"); assert.equal(h.count, 1);
-  const ev = await r.pg.query("select count(*)::int c from antmine.events where body->>'type' = 'payout'"); assert.equal((ev.rows[0] as any).c, 1);
+  r.tick(400_000); await runKeeper(r.deps, MINT); const ev = await r.pg.query("select count(*)::int c from antmine.events where body->>'type' = 'payout'"); assert.equal((ev.rows[0] as any).c, 1);
 });
 test("a coin without holder rewards is refused instead of showing numbers", opt, async () => { const r = await rig(); r.deps.rpc.account = async () => ({ owner: SYS, data: Buffer.alloc(8) }); const o: any = await runKeeper(r.deps, MINT); assert.match(o.error, /not a Pump.fun coin/); });
 test("the wrong secret gets nothing", opt, async () => { const r = await rig(); await assert.rejects(r.pg.query("select public.antmine_money('nope', 'x')")); });

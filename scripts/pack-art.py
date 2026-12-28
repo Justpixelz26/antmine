@@ -2,7 +2,8 @@
 import cv2,sys,json,os,glob,numpy as np
 A,O=sys.argv[1:3]; os.makedirs(O,exist_ok=True); W,H=4096,5888
 def webp(f,i,q): cv2.imwrite(f,i,[cv2.IMWRITE_WEBP_QUALITY,q])
-for L in "ABC":
+GAIN={}
+for L in "CBA":
     parts=[f"{A}/out/{L}_{k:02d}.png" for k in range(8)]
     if not all(os.path.exists(p) for p in parts): print("missing",L); continue
     full=np.zeros((H,W,4),np.uint8)
@@ -12,6 +13,10 @@ for L in "ABC":
     a=full[...,3:].astype(np.float32)/255; hole=np.zeros((H,W,1),np.float32); x=int(W/2+W/128*0); hole[int(20.2*32):24*32+8,int((64-6)*32):int((64+8)*32)]=1; full[...,:3]=(full[...,:3]*a+np.array([10,12,22])*(1-a)*hole+full[...,:3]*(1-a)*(1-hole)).astype(np.uint8); full[...,3:]=np.maximum(full[...,3:],(hole*255).astype(np.uint8))
     # premultiply edges and add a touch of clarity
     b=cv2.GaussianBlur(full[...,:3],(0,0),2.2); s=cv2.addWeighted(full[...,:3],1.28,b,-.28,0); full[...,:3]=s; full[...,:3][full[...,3]==0]=(20,16,34)
+    # the three renders were lit a little differently: match the untouched soil so a dug room leaves no halo
+    q=cv2.resize(full[900:],(512,624),interpolation=cv2.INTER_AREA)[...,:3].astype(np.float32)+1
+    if L=="C": GAIN["ref"]=q
+    else: g=np.median((GAIN["ref"]/q).reshape(-1,3),0); print(L,"gain",g.round(3)); full[...,:3]=np.clip(full[...,:3]*g,0,255).astype(np.uint8)
     half=cv2.resize(full,(W//2,H//2),interpolation=cv2.INTER_AREA)
     for k in range(4): t=half[k*736:k*736+736]; webp(f"{O}/{L}-lo-{k}.webp",t if k==0 else t[...,:3],76)
     for r in range(8):

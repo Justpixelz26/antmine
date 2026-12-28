@@ -1,4 +1,5 @@
 :root { --ox: #1c0103; --ox2: #2c0a0b; --bone: #fcefdc; --dim: #cbb09d; --hat: #ffcb3b; --ink: #2a0a08; --ink2: #6b463a; --r: 14px; --display: "Gabarito Variable", system-ui, sans-serif; --body: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif; --out: cubic-bezier(.16, 1, .3, 1); }
+html { color-scheme: dark; } button, a, input { touch-action: manipulation; -webkit-tap-highlight-color: rgba(255, 203, 59, .25); }
 * { box-sizing: border-box; margin: 0; padding: 0; } html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ox); color: var(--bone); font: 400 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; } button { background: none; border: 0; cursor: pointer; } a { color: inherit; } :focus-visible { outline: 3px solid var(--hat); outline-offset: 2px; border-radius: 6px; }
 main { position: fixed; inset: 0; } .sky, .mine, .shade { position: absolute; inset: 0; } .mine canvas { display: block; } .mine { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -39,3 +40,5 @@ form { margin-top: 20px; } label { font-weight: 650; } form div { display: flex;
 @keyframes up { from { transform: translateY(60%); } }
 @media (max-height: 640px) and (min-width: 761px) { .title { top: 11vh; } h1 { font-size: 110px; } .latest { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.panel { scrollbar-width: thin; scrollbar-color: rgba(203, 176, 157, .5) transparent; } .panel:focus { outline: none; }

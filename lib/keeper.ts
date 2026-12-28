@@ -68,7 +68,7 @@ export async function runKeeper(d: Deps, mint: string) {
       out.coin = coin; if (!coin.ok) throw new Error(coin.reason);
       out.chain = await syncChain(d, mint, s, t0 + budget * 0.7).catch((e) => { error = `chain: ${e.message}`; return error; });
       const id = `live-${mint}`, tick = Math.max(8, Math.ceil(((now() - coin.launched) / TICK_MS + LEAD_TICKS) / SYNC_TICKS) * SYNC_TICKS);
-      out.hatched = await d.db("hatch", { p_mint: mint, p_colony: id, p_micros: d.usdPerAnt * 1e6, p_tick: tick, p_since: Math.floor(coin.launched / 1000) - 60 });
+      out.hatched = await d.db("hatch", { p_mint: mint, p_colony: id, p_micros: d.usdPerAnt * 1e6, p_tick: tick, p_since: Math.floor(coin.launched / 1000) - 60, p_now: Math.floor(now() / 1000) });
       out.colony = await advance(d, id, 7, coin.launched, () => [], t0 + budget);
     }
   } catch (e) { error = (e as Error).message; }

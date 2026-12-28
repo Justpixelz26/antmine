@@ -66,13 +66,17 @@ declare t record; o record; begin
   return jsonb_build_object('trades', t.n, 'payouts', o.n);
 end $$;
 -- Hatches exactly one worker per p_micros of fees, and one surface run per real payout. Keys make both safe to repeat.
-create or replace function public.antmine_hatch(p_secret text, p_mint text, p_colony text, p_micros bigint, p_tick bigint, p_since bigint) returns int language plpgsql security definer set search_path = '' as $$
+create or replace function public.antmine_hatch(p_secret text, p_mint text, p_colony text, p_micros bigint, p_tick bigint, p_since bigint, p_now bigint) returns int language plpgsql security definer set search_path = '' as $$
 declare have bigint; want bigint; begin
   perform antmine.check_secret(p_secret);
   select floor(coalesce(max(fee_usd_micros), 0) / p_micros) into want from antmine.totals where mint = p_mint;
   select coalesce(sum((body->>'n')::bigint), 0) into have from antmine.events where colony = p_colony and body->>'type' = 'spawn';
   if want > have then insert into antmine.events (colony, key, tick, body) values (p_colony, 'spawn:' || have, p_tick, jsonb_build_object('type', 'spawn', 'n', want - have)) on conflict do nothing; end if;
-  insert into antmine.events (colony, key, tick, body) select p_colony, 'payout:' || sig || ':' || idx, p_tick + 8 * (row_number() over (order by slot, idx) - 1), jsonb_build_object('type', 'payout', 'lamports', total, 'recipients', recipients, 'sig', sig) from antmine.payouts where mint = p_mint and time >= p_since on conflict do nothing;
+  -- Pump.fun pays one round over many transactions, so each five minute window becomes a single run once it has closed.
+  insert into antmine.events (colony, key, tick, body)
+    select p_colony, 'payout:' || w, p_tick + 280 * (row_number() over (order by w) - 1), jsonb_build_object('type', 'payout', 'lamports', total, 'recipients', people, 'sig', sig)
+    from (select time / 300 as w, sum(total)::bigint as total, sum(recipients)::int as people, (array_agg(sig order by slot, idx))[1] as sig from antmine.payouts where mint = p_mint and time >= p_since group by 1) q
+    where (w + 1) * 300 + 60 < p_now on conflict do nothing;
   return greatest(0, want - have);
 end $$;
 create or replace function public.antmine_colony(p_secret text, p_id text, p_with_snapshot boolean) returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -85,7 +89,8 @@ begin perform antmine.check_secret(p_secret);
 create or replace function public.antmine_money(p_secret text, p_mint text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin perform antmine.check_secret(p_secret);
   return jsonb_build_object('totals', (select to_jsonb(t) - 'mint' from antmine.totals t where t.mint = p_mint), 'waiting', (select count(*) from antmine.sigs where mint = p_mint and state = 0),
-    'payouts', coalesce((select jsonb_agg(jsonb_build_object('sig', sig, 'time', time, 'total', total::text, 'recipients', recipients)) from (select * from antmine.payouts where mint = p_mint order by time desc, idx desc limit 25) q), '[]'::jsonb),
+    'rounds', (select count(distinct time / 300) from antmine.payouts where mint = p_mint),
+    'payouts', coalesce((select jsonb_agg(jsonb_build_object('sig', sig, 'time', time, 'total', total::text, 'recipients', people, 'txs', txs) order by time desc) from (select (array_agg(sig order by slot, idx))[1] as sig, max(time) as time, sum(total)::bigint as total, sum(recipients)::int as people, count(*)::int as txs from antmine.payouts where mint = p_mint group by time / 300 order by 2 desc limit 25) q), '[]'::jsonb),
     'trades', coalesce((select jsonb_agg(jsonb_build_object('sig', sig, 'time', time, 'buy', buy, 'sol', sol::text, 'fee', fee::text)) from (select * from antmine.trades where mint = p_mint order by time desc, idx desc limit 12) q), '[]'::jsonb),
     'ok', (select extract(epoch from last_ok) * 1000 from antmine.settings), 'coin', (select coin from antmine.settings)); end $$;
 create or replace function public.antmine_wallet(p_secret text, p_mint text, p_wallet text) returns jsonb language plpgsql stable security definer set search_path = '' as $$

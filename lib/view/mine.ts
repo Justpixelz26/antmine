@@ -12,8 +12,8 @@ float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 void main(){ vec4 a=texture(uA,vUV), b=texture(uB,vUV), c=texture(uC,vUV); vec4 m=texture(uMask,vW/${PX.toFixed(1)}/uGrid);
  float g=n(vW*.055)*.6+n(vW*.19)*.4; float d=smoothstep(.40,.60,m.r+(g-.5)*.62*uFx*min(1.,4.*m.r*(1.-m.r)+.12)); float l=smoothstep(.12,.88,m.g*1.15+(g-.5)*.3);
- vec4 dug=mix(vec4(b.rgb*.74,b.a),c,l); float room=floor(m.b*255.+.5); float fl=1.+uFx*.035*sin(uTime*2.1+room*1.7)*l+uFx*.02*(n(vec2(uTime*7.,room))-.5)*l; dug.rgb*=fl;
- vec4 r=mix(a,dug,d); float rim=d*(1.-d)*4.*step(vW.x*0.+24.*${PX.toFixed(1)},vW.y); r.rgb+=rim*vec3(.10,.055,.03)*uFx; o=vec4(r.rgb*r.a,r.a); }`;
+ vec4 dug=mix(vec4(b.rgb*.86,b.a),c,l); float room=floor(m.b*255.+.5); float fl=1.+uFx*.035*sin(uTime*2.1+room*1.7)*l+uFx*.02*(n(vec2(uTime*7.,room))-.5)*l; dug.rgb*=fl;
+ vec4 r=mix(a,dug,d); float rim=smoothstep(.05,.16,length(a.rgb-dug.rgb))*d*(1.-d)*4.*step(24.*${PX.toFixed(1)},vW.y); r.rgb+=rim*vec3(.10,.055,.03)*uFx; o=vec4(r.rgb*r.a,r.a); }`;
 export type Pick = { kind: "ant"; id: number } | { kind: "room"; id: string } | null;
 export type Hooks = { info: (i: Info) => void; pick: (p: Pick) => void; view: (row: number, free: boolean) => void; ready: () => void; intro: (p: number) => void; catching: (left: number) => void };
 type Frame = { tick: number; at: number; n: number; node: Uint16Array; st: Uint8Array; dir: Uint8Array; load: Uint8Array; tgt: Uint8Array };
