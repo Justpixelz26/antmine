@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bitcoin, useBitcoin, type BlockEvent } from "./Bitcoin";
-import { Jackpot, JackpotCard, SolFootnote } from "./Jackpot";
+import { Jackpot, JackpotCard, RewardsNote } from "./Jackpot";
 import type { Hooks, Mine, Pick } from "@/lib/view/mine.ts";
 import type { Info } from "@/lib/view/worker.ts";
 import type { State } from "@/lib/state.ts";
@@ -11,7 +11,7 @@ import { antName, jobText, logText, roomTitle, taskText } from "@/lib/view/words
 const bitcoinAddress = "bc1qwea4hfcyxpp8ku56k4wum7w28px36p7nakjywe";
 const num = (n: number, d = 0) =>
     n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }),
-  sol = (n: number) => num(n, n >= 100 ? 1 : n >= 1 ? 2 : 4);
+  rewardAmount = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 9 }) + " wBTC";
 const ago = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60
@@ -197,8 +197,8 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
     setPanel(null);
     mine.current?.goAsic();
   }} />;
-  const jackpot = <JackpotCard data={btc.data} open={() => toggle("jackpot")} />;
   const payouts = () => toggle("payouts");
+  const jackpot = <JackpotCard data={btc.data} open={() => toggle("jackpot")} payouts={payouts} />;
   return (
     <main data-ready={ready}>
       <div
@@ -361,7 +361,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
             className={`panel ${panel}`}
             role="dialog"
             aria-label={
-              { btc: "BTC Solo Lottery", how: "How it works", jackpot: "Block jackpot", payouts: "Payouts", log: "Colony log", colony: "Colony" }[panel]
+              { btc: "BTC Solo Lottery", how: "How it works", jackpot: "Block jackpot", payouts: "wBTC rewards", log: "Colony log", colony: "Colony" }[panel]
             }
           >
             <button className="close" onClick={() => setPanel(null)} aria-label="Close">
@@ -683,7 +683,7 @@ function How({ mint, payouts }: { mint: string; payouts: () => void }) {
         follow her, or tap a room to see what it does. Playback controls affect only your view. Demo playback
         can run ahead of the shared colony.
       </p>
-      <SolFootnote payouts={payouts} />
+      <RewardsNote payouts={payouts} />
     </>
   );
 }
@@ -714,10 +714,10 @@ function Payouts({ money, mode }: { money: State["money"]; mode: State["mode"] |
   };
   return (
     <>
-      <h2>Payouts</h2>
+      <h2>wBTC rewards</h2>
       <p className="sub">
-        Real SOL sent to holders by Pump.fun. Pump.fun splits big payouts into several transactions; the link
-        opens the first. A wallet check lists each one.
+        Holders receive wBTC rewards for as long as they hold. A payout can span several transactions.
+        The link opens the first. A wallet check lists each one.
       </p>
       <form onSubmit={look}>
         <label htmlFor="w">Check a wallet</label>
@@ -744,9 +744,9 @@ function Payouts({ money, mode }: { money: State["money"]; mode: State["mode"] |
       {r && (
         <div className="found">
           <p>
-            <b>{sol(r.sol)} SOL</b> over {num(r.count)} {r.count === 1 ? "payout" : "payouts"}
+            <b>{rewardAmount(r.sol)}</b> over {num(r.count)} {r.count === 1 ? "payout" : "payouts"}
           </p>
-          <List l={r.list.map((p) => ({ ...p, t: `${sol(p.sol)} SOL` }))} />
+          <List l={r.list.map((p) => ({ ...p, t: `${rewardAmount(p.sol)}` }))} />
         </div>
       )}
       <h3>Latest payouts</h3>
@@ -754,13 +754,13 @@ function Payouts({ money, mode }: { money: State["money"]; mode: State["mode"] |
         <List
           l={money.recent.map((p) => ({
             ...p,
-            t: `${sol(p.sol)} SOL to ${num(p.holders)} holders${p.txs > 1 ? `, ${p.txs} transactions` : ""}`,
+            t: `${rewardAmount(p.sol)} to ${num(p.holders)} holders${p.txs > 1 ? `, ${p.txs} transactions` : ""}`,
           }))}
         />
       ) : (
         <p className="note">
           {mode === "live"
-            ? "No payout yet. Pump.fun sends the first one once enough fees have built up."
+            ? "No wBTC rewards have been paid yet."
             : "Payouts start after ANTMINE launches. The golden skip in the demo is test data."}
         </p>
       )}

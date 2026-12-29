@@ -20,22 +20,23 @@ function JackpotStats({ data }: { data: Mining | null }) {
   );
 }
 
-export function JackpotCard({ data, open }: { data: Mining | null; open: () => void }) {
+export function JackpotCard({ data, open, payouts }: { data: Mining | null; open: () => void; payouts: () => void }) {
   return (
     <section className="jackpot-card">
       <h2 className="heading"><span aria-hidden>₿</span> Block jackpot</h2>
       <p>{headline}</p>
+      <RewardsNote payouts={payouts} compact />
       <JackpotStats data={data} />
       <button className="link" onClick={open}>Rules &amp; leaderboard ↗</button>
     </section>
   );
 }
 
-export function SolFootnote({ payouts }: { payouts: () => void }) {
+export function RewardsNote({ payouts, compact }: { payouts: () => void; compact?: boolean }) {
   return (
-    <p className="sol-note">
-      Separate from the jackpot: Pump.fun sends its own SOL rewards to wallets holding at least $20 of the coin.
-      Pump.fun controls those payouts.{" "}
+    <p className="rewards-note">
+      Holders earn wBTC rewards for as long as they hold. The block jackpot is on top
+      {compact ? "." : ": if the colony hits a block, the top 10 holders split 3.125 BTC."}{" "}
       <button className="link" onClick={payouts}>Check wallet ↗</button>
     </p>
   );
@@ -60,7 +61,7 @@ export function Jackpot({ data, payouts }: { data: Mining | null; payouts: () =>
       </ol>
       <p>The jackpot rules are fixed and published here. Any change will be announced publicly before it applies.</p>
       <p>Solo mining is a lottery-style chance. A block may never be found, and nothing here is a promise of profit.</p>
-      <SolFootnote payouts={payouts} />
+      <RewardsNote payouts={payouts} />
     </>
   );
 }

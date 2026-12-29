@@ -51,6 +51,8 @@ const MACHINES = [{ r: RID.refinery, res: 5, posts: 14 }, { r: RID.drill1, res: 
 export const hash = (a: number, b: number) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13; return h >>> 0; };
 const FAR = 65535;
 
+const entranceRooms = ["spine1", "queen", "depot"];
+
 export class Colony {
   seed: number; tick = 0; n = 0; reserve = 0;
   node = new Uint16Array(MAX_AGENTS); st = new Uint8Array(MAX_AGENTS); tm = new Uint8Array(MAX_AGENTS); tgt = new Uint8Array(MAX_AGENTS);
@@ -74,7 +76,7 @@ export class Colony {
     this.seed = seed;
     for (let i = 0; i < N; i++) this.hp[i] = R[i] < 0 ? 0 : HARD[REGIONS[R[i]].level];
     const open = (id: string) => { const r = RID[id]; for (const i of CELLS[r]) this.hp[i] = 0; this.left[r] = 0; };
-    ["spine1", "queen", "depot"].forEach(open);
+    entranceRooms.forEach(open);
     for (const v of VEINS) this.seam[v.r] = this.rich(v.r);
     this.stock[0] = 24; this.spawn(FOUNDERS); this.say("found", FOUNDERS);
   }
@@ -344,6 +346,23 @@ export class Colony {
   /** Adds events in order. Late events apply on the next tick. */
   schedule(e: Ev[]) { this.events.push(...e); this.events.sort((a, b) => a.tick - b.tick || (a.type < b.type ? 1 : a.type > b.type ? -1 : 0)); }
 }
+/** Restart excavation at the same sync tick. The keeper re-supplies pending events. */
+export function resetMine(s: Snapshot): Snapshot {
+  const fresh = new Colony(s.seed);
+  fresh.tick = s.tick;
+  fresh.n = s.n;
+  fresh.reserve = s.reserve;
+  fresh.payout = s.payout && { ...s.payout };
+  const floor = entranceRooms.flatMap((id) => FLOOR[RID[id]]);
+  for (let a = 0; a < s.n; a++) {
+    fresh.node[a] = floor[Math.floor(a * floor.length / s.n)];
+  }
+  // Fresh workers are idle with empty loads, targets and timers. Keep lifetime stats by index.
+  const reset = fresh.snapshot();
+  for (const key of ["born", "dir", "dug", "mined", "hauled"]) reset.ants[key] = s.ants[key];
+  return reset;
+}
+
 export type Snapshot = { v: number; seed: number; tick: number; n: number; reserve: number; ants: Record<string, string>; hp: string; left: number[]; done: number[]; tier: number[]; stock: number[]; total: number[]; spoil: number; opened: number; seam: number[]; wait: number[]; station: number[][]; train: { d: number; load: number[] }[]; dig: number; build: number; got: number[]; sent: number[]; prog: number; expand: number; up: Job | null; vote: Colony["vote"]; payout: Colony["payout"]; prod: number[]; prodNow: number; crew: Record<number, number>; log: Log[]; events: Ev[] };
 const b64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (q) => q.charCodeAt(0));

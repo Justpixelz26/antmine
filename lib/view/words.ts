@@ -8,7 +8,7 @@ export function logText(l: Log): string {
   switch (l.k) {
     case "found": return `${n} founders broke ground`; case "hatch": return n === 1 ? "A new worker hatched" : `${n} new workers hatched`; case "vote": return `${(l.b ?? 0).toLocaleString("en-US")} of ${(l.c ?? 0).toLocaleString("en-US")} ants voted: ${lc(jobText(a))}`; case "plan": return `Next job: ${lc(jobText(a))}`;
     case "stage": return `The shaft reached level ${n}. ${STAGES[n - 1]} begins`; case "strike": return `Struck ${the(a)}`; case "dug": return `Finished digging ${the(a)}`; case "built": return REGIONS.find((q) => q.id === a)?.kind === "spine" ? `Hoist line running to level ${a.slice(5)}` : `${roomTitle(a)} is up and running`; case "upgraded": return `${roomTitle(a)} expanded to tier ${(l.b ?? 0) + 1}`;
-    case "spent": return `${roomTitle(a)} ran dry, prospecting for more`; case "newseam": return `New seam found in ${the(a)}: ${(l.b ?? 0).toLocaleString("en-US")} loads`; case "payout": return l.d === "demo" ? "Practice payday run, test data" : `Pump.fun SOL rewards sent to ${(l.b ?? 0).toLocaleString("en-US")} holders`;
+    case "spent": return `${roomTitle(a)} ran dry, prospecting for more`; case "newseam": return `New seam found in ${the(a)}: ${(l.b ?? 0).toLocaleString("en-US")} loads`; case "payout": return l.d === "demo" ? "Practice payday run, test data" : `wBTC rewards sent to ${(l.b ?? 0).toLocaleString("en-US")} holders`;
   } return l.k;
 }
 export function taskText(st: number, load: number, room: string): string {
