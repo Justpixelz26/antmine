@@ -14,7 +14,7 @@ The ants are a simulation of that work. Once the coin is live, every $5 in Pump.
 
 ## What the code does not do
 
-It only reads public data. It does not run the miners, hold funds or pay out the jackpot. Those are done by hand by the project, and no contract enforces the payout.
+It only reads public data. It does not run the miners, hold funds or pay out the jackpot. Those happen outside this code, and no contract enforces the payout.
 
 ## Launch day
 
