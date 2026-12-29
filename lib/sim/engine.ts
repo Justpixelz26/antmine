@@ -363,6 +363,37 @@ export function resetMine(s: Snapshot): Snapshot {
   return reset;
 }
 
+/** Reduce a saved sync-tick colony, removing reserve first and keeping workers in birth order. */
+export function trimAnts(s: Snapshot, keep: number): Snapshot {
+  if (!Number.isSafeInteger(keep) || keep < 0) throw new RangeError("keep must be a non-negative integer");
+  if (keep >= s.n) return { ...structuredClone(s), reserve: Math.min(s.reserve, keep - s.n) };
+
+  const c = Colony.restore(s);
+  const release = (k: number) => { c.sent[k] = Math.max(0, c.sent[k] - 1); };
+  for (let a = keep; a < c.n; a++) {
+    const state = c.st[a], load = c.load[a];
+    if (state === S.FETCH && !load && c.tm[a]) release(c.tm[a] - 1);
+    if (state === S.DIRT) c.spoil++;
+    if (load > 1 && (state === S.DELIVER || state === S.ORE)) {
+      const k = load - 2;
+      c.stock[k]++;
+      // A delivery whose site vanished becomes ore, just as in act().
+      if (state === S.DELIVER && c.buildJob?.r === c.tgt[a]) release(k);
+      else { c.total[k]++; c.prodNow++; }
+    }
+  }
+  c.n = keep;
+  c.reserve = 0;
+  c.crew = {};
+  for (let a = 0; a < keep; a++) {
+    if (c.st[a] !== S.OPERATE) continue;
+    const r = c.tgt[a];
+    c.crew[r] = (c.crew[r] || 0) + 1;
+  }
+  // snapshot slices every worker array to n. Restore rebuilds occupancy and job counts.
+  return c.snapshot();
+}
+
 export type Snapshot = { v: number; seed: number; tick: number; n: number; reserve: number; ants: Record<string, string>; hp: string; left: number[]; done: number[]; tier: number[]; stock: number[]; total: number[]; spoil: number; opened: number; seam: number[]; wait: number[]; station: number[][]; train: { d: number; load: number[] }[]; dig: number; build: number; got: number[]; sent: number[]; prog: number; expand: number; up: Job | null; vote: Colony["vote"]; payout: Colony["payout"]; prod: number[]; prodNow: number; crew: Record<number, number>; log: Log[]; events: Ev[] };
 const b64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (q) => q.charCodeAt(0));

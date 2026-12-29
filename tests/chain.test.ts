@@ -1,3 +1,4 @@
+import { DEMO_HEADSTART, demoEvents } from "../lib/demo.ts";
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs"; import { createRequire } from "node:module"; import { createHash } from "node:crypto";
 import bs58 from "bs58"; import { PGlite } from "@electric-sql/pglite";
 import { AMM, PUMP, addresses, decodeAccount, decodeEvent, readTx, type RawTx } from "../lib/chain/decode.ts"; import { QUOTES, WBTC, quoteOf } from "../lib/chain/quote.ts"; import { scaled } from "../lib/chain/price.ts"; import { checkCoin, runKeeper, type Deps } from "../lib/keeper.ts"; import type { Db } from "../lib/db.ts"; import { Colony } from "../lib/sim/engine.ts";
@@ -67,7 +68,15 @@ test("downtime, RPC errors and graduation lose nothing", { ...opt, timeout: 1800
 });
 test("a coin without holder rewards is refused instead of showing numbers", opt, async () => { const r = await rig(); r.deps.rpc.account = async () => ({ owner: SYS, data: Buffer.alloc(8) }); const o: any = await runKeeper(r.deps, MINT); assert.match(o.error, /not a Pump.fun coin/); });
 test("the wrong secret gets nothing", opt, async () => { const r = await rig(); await assert.rejects(r.pg.query("select public.antmine_money('nope', 'x')")); });
-test("the demo runs without touching the chain", opt, async () => { const r = await rig(); let hit = 0; r.deps.rpc.signatures = async () => { hit++; return []; }; const o: any = await runKeeper(r.deps, ""); assert.equal(o.error, null); assert.ok(o.demo.ants > 100); assert.equal(hit, 0); console.log(o.demo); });
+test("the demo runs without touching the chain", async () => {
+  const offline = async () => { throw new Error("Unexpected network call"); };
+  const db: Db = async <R>(fn: string) => (fn === "begin" ? { run: 1 } : null) as R;
+  const result = await runKeeper({ db, now: () => 1_800_000_000_000, usdPerAnt: 5,
+    price: offline, rpc: { signatures: offline, account: offline, tx: offline } }, "");
+  assert.equal(result.error, null);
+  const expected = demoEvents(0, DEMO_HEADSTART).reduce((n, e) => e.type === "spawn" ? n + e.n : n, new Colony().n);
+  assert.equal(result.demo.ants, expected);
+});
 test("pool addresses match the official SDK for every pairing, and a real wBTC coin's live pool", () => {
   const m = new PublicKey(MINT); for (const q of QUOTES) assert.equal(addresses(MINT, q.mint).pool, sdk.canonicalPumpPoolPdaWithQuote(m, new PublicKey(q.mint)).toBase58());
   assert.equal(addresses("C5xph2yL6gMdxmuLGxJBkGpmuDFfyi5fqkBNhvL6pump", WBTC).pool, "3M9sVgL4u6ATKaiExf3XhQqNfMB6ijvzk3meMcQaen1w");
