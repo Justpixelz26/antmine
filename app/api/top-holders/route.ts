@@ -1,4 +1,6 @@
 import { JACKPOT_BTC, rankHolders, type Leaderboard } from "../../../lib/top-holders.ts";
+import { addresses } from "../../../lib/chain/decode.ts";
+import { QUOTES } from "../../../lib/chain/quote.ts";
 import { site } from "../../../site.config.ts";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +16,15 @@ function rpcEndpoints() {
   if (key) urls.push("https://mainnet.helius-rpc.com/?api-key=" + encodeURIComponent(key));
   urls.push("https://api.mainnet-beta.solana.com");
   return new Set(urls);
+}
+
+/** Pump.fun's own accounts never win: the bonding curve, and the trading pool for every pairing we support. */
+function pumpAccounts(mint: string) {
+  try {
+    return QUOTES.flatMap((q) => { const a = addresses(mint, q.mint); return [a.curve, a.pool]; });
+  } catch {
+    return []; // not a valid mint address
+  }
 }
 
 async function readHolders(mint: string, url: string) {
@@ -43,7 +54,7 @@ async function readHolders(mint: string, url: string) {
     if (typeof owner !== "string" || !owner || !Number.isInteger(decimals) || scale !== decimals) throw Error();
     return { address, amount, owner };
   });
-  return rankHolders(accounts, decimals, process.env.ANTMINE_JACKPOT_EXCLUDE);
+  return rankHolders(accounts, decimals, [...pumpAccounts(mint), process.env.ANTMINE_JACKPOT_EXCLUDE ?? ""].join(" "));
 }
 
 function respond(data: Leaderboard) {

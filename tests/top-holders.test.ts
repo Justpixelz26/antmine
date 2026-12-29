@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { rankHolders } from "../lib/top-holders.ts";
 import { GET } from "../app/api/top-holders/route.ts";
+import { addresses } from "../lib/chain/decode.ts";
+import { WBTC } from "../lib/chain/quote.ts";
 import { site } from "../site.config.ts";
 
 test("aggregate raw units by owner and exclude only configured owners or accounts", () => {
@@ -113,4 +115,19 @@ test("leaderboard retries both reads in order with a fresh timeout per endpoint"
   });
   assert.equal((await (await GET()).json()).status, "live");
   assert.deepEqual(calls, [[0, "getTokenLargestAccounts"], [1, "getTokenLargestAccounts"]]);
+});
+
+test("Pump.fun's curve and pool never take a jackpot place, with no setup", async (t) => {
+  const env = { ...process.env };
+  t.after(() => { process.env = env; });
+  const mint = "C5xph2yL6gMdxmuLGxJBkGpmuDFfyi5fqkBNhvL6pump";
+  process.env.ANTMINE_MINT = mint;
+  process.env.ANTMINE_JACKPOT_EXCLUDE = "dev";
+  const owners = [addresses(mint).curve, addresses(mint, WBTC).pool, "dev", "holder"];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) =>
+    Response.json({ result: { value: JSON.parse(String(init.body)).method === "getTokenLargestAccounts"
+      ? owners.map((_, i) => ({ address: "account" + i, amount: String(900 - i), decimals: 6 }))
+      : owners.map((owner) => ({ data: { parsed: { info: { owner } } } })) } }));
+  const { holders } = await (await GET()).json();
+  assert.deepEqual(holders.map((h: { owner: string }) => h.owner), ["holder"]);
 });

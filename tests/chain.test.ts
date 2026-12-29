@@ -1,6 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs"; import { createRequire } from "node:module"; import { createHash } from "node:crypto";
 import bs58 from "bs58"; import { PGlite } from "@electric-sql/pglite";
-import { AMM, PUMP, addresses, decodeAccount, decodeEvent, readTx, type RawTx } from "../lib/chain/decode.ts"; import { runKeeper, type Deps } from "../lib/keeper.ts"; import type { Db } from "../lib/db.ts"; import { Colony } from "../lib/sim/engine.ts";
+import { AMM, PUMP, addresses, decodeAccount, decodeEvent, readTx, type RawTx } from "../lib/chain/decode.ts"; import { QUOTES, WBTC, quoteOf } from "../lib/chain/quote.ts"; import { scaled } from "../lib/chain/price.ts"; import { checkCoin, runKeeper, type Deps } from "../lib/keeper.ts"; import type { Db } from "../lib/db.ts"; import { Colony } from "../lib/sim/engine.ts";
 const require = createRequire(import.meta.url); const sdk = require("@pump-fun/pump-sdk"), swap = require("@pump-fun/pump-sdk/swap"), anchor = require("@coral-xyz/anchor"), BN = require("bn.js"), { PublicKey, Keypair } = require("@solana/web3.js");
 const full = (f: string) => JSON.parse(fs.readFileSync(`node_modules/@pump-fun/pump-sdk/src/idl/${f}.json`, "utf8"));
 const have = fs.existsSync("node_modules/@pump-fun/pump-sdk/src/idl/pump.json"); const pk = () => Keypair.generate().publicKey;
@@ -38,10 +38,10 @@ test("payouts list every wallet and amount, and are dropped to totals only if th
   const w = [pk().toBase58(), pk().toBase58()]; const r = readTx(tx("a", 1, 1, pay(9, w, [100, 250])), MINT, A.pool); assert.equal(r.payouts[0].total, "350"); assert.deepEqual(r.payouts[0].list, [{ wallet: w[0], lamports: "100" }, { wallet: w[1], lamports: "250" }]);
   const bad = pay(9, w, [100, 250]); bad[1] = pay(9, w, [1, 1])[1]; assert.deepEqual(readTx(tx("a", 1, 1, bad), MINT, A.pool).payouts[0].list, []);
 });
-async function rig() {
+async function rig(quoteMint = SYS) {
   const pg = new PGlite(); await pg.exec(fs.readFileSync("supabase/schema.sql", "utf8")); await pg.query("insert into antmine.settings (secret_hash) values ($1)", [createHash("sha256").update("s3").digest("hex")]);
   const db: Db = async (fn, args) => { const a = { p_secret: "s3", ...args }, k = Object.keys(a); const r = await pg.query(`select public.antmine_${fn}(${k.map((q, i) => `${q} => $${i + 1}`).join(",")}) as v`, k.map((q) => { const v = (a as any)[q]; return v !== null && typeof v === "object" ? JSON.stringify(v) : v; })); return (r.rows[0] as any).v; };
-  const txs = new Map<string, RawTx>(), by: Record<string, RawTx[]> = {}; let clock = 1_800_000_000_000, fail = 0; const curve = Buffer.concat([Buffer.from(idl!.pump.accounts.find((a: any) => a.name === "BondingCurve").discriminator), coder("pump").types.encode("BondingCurve", Object.fromEntries(idl!.pump.types.find((t: any) => t.name === "BondingCurve").type.fields.map((f: any) => [f.name, f.name === "is_holder_reward" ? true : f.type === "bool" ? false : f.type === "pubkey" ? new PublicKey(SYS) : f.type === "u8" ? 0 : new BN(0)])))]);
+  const txs = new Map<string, RawTx>(), by: Record<string, RawTx[]> = {}; let clock = 1_800_000_000_000, fail = 0; const curve = Buffer.concat([Buffer.from(idl!.pump.accounts.find((a: any) => a.name === "BondingCurve").discriminator), coder("pump").types.encode("BondingCurve", Object.fromEntries(idl!.pump.types.find((t: any) => t.name === "BondingCurve").type.fields.map((f: any) => [f.name, f.name === "is_holder_reward" ? true : f.type === "bool" ? false : f.name === "quote_mint" ? new PublicKey(quoteMint) : f.type === "pubkey" ? new PublicKey(SYS) : f.type === "u8" ? 0 : new BN(0)])))]);
   const put = (addr: string, t: RawTx) => { txs.set(t.transaction.signatures[0], t); (by[addr] ??= []).unshift(t); };
   const deps: Deps = { db, usdPerAnt: 5, budgetMs: 60000, now: () => clock, price: async (m) => m.map((q) => ({ minute: q, usd: "200", source: "coinbase" as const })), rpc: {
     async account(a) { return a === A.curve ? { owner: PUMP, data: curve } : null; }, async tx(s) { if (fail-- > 0) throw new Error("rpc down"); return txs.get(s) ?? null; },
@@ -68,4 +68,21 @@ test("downtime, RPC errors and graduation lose nothing", { ...opt, timeout: 1800
 test("a coin without holder rewards is refused instead of showing numbers", opt, async () => { const r = await rig(); r.deps.rpc.account = async () => ({ owner: SYS, data: Buffer.alloc(8) }); const o: any = await runKeeper(r.deps, MINT); assert.match(o.error, /not a Pump.fun coin/); });
 test("the wrong secret gets nothing", opt, async () => { const r = await rig(); await assert.rejects(r.pg.query("select public.antmine_money('nope', 'x')")); });
 test("the demo runs without touching the chain", opt, async () => { const r = await rig(); let hit = 0; r.deps.rpc.signatures = async () => { hit++; return []; }; const o: any = await runKeeper(r.deps, ""); assert.equal(o.error, null); assert.ok(o.demo.ants > 100); assert.equal(hit, 0); console.log(o.demo); });
+test("pool addresses match the official SDK for every pairing, and a real wBTC coin's live pool", () => {
+  const m = new PublicKey(MINT); for (const q of QUOTES) assert.equal(addresses(MINT, q.mint).pool, sdk.canonicalPumpPoolPdaWithQuote(m, new PublicKey(q.mint)).toBase58());
+  assert.equal(addresses("C5xph2yL6gMdxmuLGxJBkGpmuDFfyi5fqkBNhvL6pump", WBTC).pool, "3M9sVgL4u6ATKaiExf3XhQqNfMB6ijvzk3meMcQaen1w");
+});
+test("a wBTC pair: fees are valued in Bitcoin at 8 decimals, hatch one worker per $5, and payouts stay in wBTC", { ...opt, timeout: 120000 }, async () => {
+  const r = await rig(WBTC), s = () => Math.floor(r.now() / 1000), pool = addresses(MINT, WBTC).pool; const asked = new Set<string>();
+  r.deps.price = async (m, q) => { asked.add(q.symbol); return m.map((minute) => ({ minute, usd: scaled(50000, q), source: "coinbase" as const })); };
+  await runKeeper(r.deps, MINT);
+  for (let i = 0; i < 30; i++) r.put(A.curve, tx(sigOf(), 10 + i, s(), [{ p: PUMP, data: trade(s(), 2000, { quote_mint: new PublicKey(WBTC) }) }])); // 30 x 0.00002 wBTC x $50,000 = $30
+  for (let i = 0; i < 30; i++) r.put(pool, tx(sigOf(), 100 + i, s(), [{ p: AMM, data: event("amm", "SellEvent", { pool: new PublicKey(pool), user: pk(), quote_amount_out: new BN(200000), holder_rewards: new BN(2000), timestamp: new BN(s()) }) }])); // and $30 more after graduation
+  const w = pk().toBase58(); r.put(A.rewards, tx(sigOf(), 200, s(), pay(s(), [w, pk().toBase58()], [40000, 60000])));
+  for (let i = 0; i < 3; i++) { r.tick(60000); const o: any = await runKeeper(r.deps, MINT); assert.equal(o.error, null); assert.equal(o.coin.quote, WBTC); }
+  const m = await r.money(); assert.deepEqual([...asked], ["wBTC"]); assert.equal(+m.totals.fee_lamports, 120_000); assert.equal(+m.totals.fee_usd_micros, 60_000_000); assert.equal(m.coin.quote, WBTC);
+  assert.equal(+m.totals.paid_lamports / 10 ** quoteOf(m.coin.quote)!.decimals, 0.001); assert.equal((await r.db<any>("wallet", { p_mint: MINT, p_wallet: w })).total, "40000");
+  const c = Colony.restore((await r.db<any>("colony", { p_id: `live-${MINT}`, p_with_snapshot: true })).snapshot); assert.equal(c.n, 12 + 12);
+});
+test("an unsupported pairing is refused instead of being counted at the wrong price", opt, async () => { const r = await rig("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"); assert.match((await checkCoin(r.deps.rpc, MINT)).reason!, /does not support/); });
 void decodeAccount; void swap;

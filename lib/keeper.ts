@@ -1,20 +1,20 @@
 /** Runs every minute: read the chain, count fees, hatch workers, move the colony forward. Safe to stop, repeat or overlap. */
-import { AMM, PUMP, WSOL, addresses, decodeAccount, readTx, type Payout, type Trade } from "./chain/decode.ts";
-import { Rpc } from "./chain/rpc.ts"; import { solPrices, type Price } from "./chain/price.ts";
+import { AMM, PUMP, addresses, decodeAccount, readTx, type Payout, type Trade } from "./chain/decode.ts";
+import { Rpc } from "./chain/rpc.ts"; import type { Price } from "./chain/price.ts"; import { quoteOf, type Quote } from "./chain/quote.ts";
 import { Colony, SYNC_TICKS, TICK_MS, type Ev, type Snapshot } from "./sim/engine.ts";
 import { DEMO, DEMO_HEADSTART, DEMO_SEED, demoEvents } from "./demo.ts"; import type { Db } from "./db.ts";
 export const LEAD_TICKS = 160; // a change is announced 40 seconds ahead, so every open page applies it on the same tick
-export type Coin = { mint: string; ok: boolean; reason?: string; launched: number; graduated: boolean };
-export type Deps = { db: Db; rpc: Pick<Rpc, "signatures" | "tx" | "account">; price: (m: number[]) => Promise<Price[]>; now?: () => number; budgetMs?: number; usdPerAnt: number };
+export type Coin = { mint: string; ok: boolean; reason?: string; launched: number; graduated: boolean; /** Mint of the coin it is paired with. */ quote?: string };
+export type Deps = { db: Db; rpc: Pick<Rpc, "signatures" | "tx" | "account">; price: (m: number[], q: Quote) => Promise<Price[]>; now?: () => number; budgetMs?: number; usdPerAnt: number };
 const minute = (t: number) => Math.floor(t / 60) * 60;
 
 export async function checkCoin(rpc: Deps["rpc"], mint: string): Promise<Coin> {
-  const a = addresses(mint), acc = await rpc.account(a.curve); const no = (reason: string): Coin => ({ mint, ok: false, reason, launched: 0, graduated: false });
+  const acc = await rpc.account(addresses(mint).curve); const no = (reason: string): Coin => ({ mint, ok: false, reason, launched: 0, graduated: false });
   if (!acc) return no("No Pump.fun coin was found at this address yet"); if (acc.owner !== PUMP) return no("This address is not a Pump.fun coin");
   const c = decodeAccount("BondingCurve", acc.data); if (!c) return no("This coin could not be read");
-  if (!c.is_holder_reward) return no("This coin was not launched with Pump.fun holder rewards"); if (c.quote_mint && ![WSOL, "11111111111111111111111111111111"].includes(c.quote_mint)) return no("This coin is not paired with SOL");
-  let graduated = false; if (c.complete) { const p = await rpc.account(a.pool); graduated = !!p && p.owner === AMM; }
-  return { mint, ok: true, launched: 0, graduated };
+  if (!c.is_holder_reward) return no("This coin was not launched with Pump.fun holder rewards"); const quote = quoteOf(c.quote_mint)?.mint; if (!quote) return no("This coin is paired with something the tracker does not support yet");
+  let graduated = false; if (c.complete) { const p = await rpc.account(addresses(mint, quote).pool); graduated = !!p && p.owner === AMM; }
+  return { mint, ok: true, launched: 0, graduated, quote };
 }
 async function discover(d: Deps, mint: string, address: string, until: string | undefined, end: number) {
   // Walk back from the newest signature to the last one we stored. Nothing is saved until the walk is complete.
@@ -29,8 +29,8 @@ async function discover(d: Deps, mint: string, address: string, until: string | 
 async function store(d: Deps, mint: string, address: string, all: unknown[], newest: string | null, slot: number) {
   for (let i = 0; i < Math.max(1, all.length); i += 2000) { const last = i + 2000 >= all.length; if (!all.length && !newest) return; await d.db("found", { p_mint: mint, p_address: address, p_sigs: all.slice(i, i + 2000), p_newest: last ? newest : null, p_slot: slot }); }
 }
-export async function syncChain(d: Deps, mint: string, state: { run: number; cursors: Record<string, { sig: string; slot: number }> }, end: number) {
-  const now = d.now ?? Date.now, a = addresses(mint); let read = 0;
+export async function syncChain(d: Deps, mint: string, state: { run: number; cursors: Record<string, { sig: string; slot: number }> }, end: number, quote: Quote) {
+  const now = d.now ?? Date.now, a = addresses(mint, quote.mint); let read = 0;
   for (const address of [a.curve, a.pool, a.rewards]) {
     await discover(d, mint, address, state.cursors[address]?.sig, end);
     // Every half hour, look again without the cursor in case the RPC node missed something the first time.
@@ -41,7 +41,7 @@ export async function syncChain(d: Deps, mint: string, state: { run: number; cur
     const parts: { sig: string; trades: Trade[]; payouts: Payout[] }[] = [], retry: string[] = [];
     await Promise.all(Array.from({ length: 6 }, async (_, k) => { for (let i = k; i < w.sigs.length; i += 6) { const sig = w.sigs[i]; try { const tx = await d.rpc.tx(sig); if (!tx) { retry.push(sig); continue; } parts.push({ sig, ...readTx(tx, mint, a.pool) }); } catch { retry.push(sig); } } }));
     const mins = [...new Set(parts.flatMap((p) => p.trades.map((t) => minute(t.time))))]; let known = await d.db<Record<string, string>>("prices", { p_minutes: mins, p_new: [] });
-    const miss = mins.filter((m) => !known[m]); if (miss.length) known = await d.db("prices", { p_minutes: mins, p_new: await d.price(miss) });
+    const miss = mins.filter((m) => !known[m]); if (miss.length) known = await d.db("prices", { p_minutes: mins, p_new: await d.price(miss, quote) });
     // A trade without a price yet is retried later instead of being counted with a guess.
     const ready = parts.filter((p) => p.trades.every((t) => known[minute(t.time)])); for (const p of parts) if (!ready.includes(p)) retry.push(p.sig);
     await d.db("commit", { p_mint: mint, p_done: ready.map((p) => p.sig), p_retry: retry, p_trades: ready.flatMap((p) => p.trades), p_payouts: ready.flatMap((p) => p.payouts) }); read += ready.length;
@@ -66,7 +66,7 @@ export async function runKeeper(d: Deps, mint: string) {
     else {
       if (!coin || coin.mint !== mint || !coin.ok || (!coin.graduated && s.run % 5 === 0)) { const c = await checkCoin(d.rpc, mint); coin = { ...c, launched: coin?.mint === mint && coin.launched ? coin.launched : c.ok ? t0 : 0 }; }
       out.coin = coin; if (!coin.ok) throw new Error(coin.reason);
-      out.chain = await syncChain(d, mint, s, t0 + budget * 0.7).catch((e) => { error = `chain: ${e.message}`; return error; });
+      out.chain = await syncChain(d, mint, s, t0 + budget * 0.7, quoteOf(coin.quote)!).catch((e) => { error = `chain: ${e.message}`; return error; });
       const id = `live-${mint}`, tick = Math.max(8, Math.ceil(((now() - coin.launched) / TICK_MS + LEAD_TICKS) / SYNC_TICKS) * SYNC_TICKS);
       out.hatched = await d.db("hatch", { p_mint: mint, p_colony: id, p_micros: d.usdPerAnt * 1e6, p_tick: tick, p_since: Math.floor(coin.launched / 1000) - 60, p_now: Math.floor(now() / 1000) });
       out.colony = await advance(d, id, 7, coin.launched, () => [], t0 + budget);

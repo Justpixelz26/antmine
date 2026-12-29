@@ -11,7 +11,7 @@ import { antName, jobText, logText, roomTitle, taskText } from "@/lib/view/words
 const bitcoinAddress = "bc1qwea4hfcyxpp8ku56k4wum7w28px36p7nakjywe";
 const num = (n: number, d = 0) =>
     n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }),
-  rewardAmount = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 9 }) + " wBTC";
+  rewardAmount = (n: number, symbol: string) => n.toLocaleString("en-US", { maximumFractionDigits: 9 }) + " " + symbol;
 const ago = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60
@@ -663,7 +663,7 @@ function How({ mint, payouts }: { mint: string; payouts: () => void }) {
       </div>
       <h3>Inside the 3D colony</h3>
       <p>
-        Fees are read from finalized Solana transactions and valued at the SOL price in the minute of each
+        Fees are read from finalized Solana transactions and valued at the Bitcoin price in the minute of each
         trade. Every full $5 hatches one worker. From there the ants pick jobs, vote on
         projects and dig through six stages, and everyone sees the same colony.
       </p>
@@ -690,9 +690,10 @@ function How({ mint, payouts }: { mint: string; payouts: () => void }) {
 function Payouts({ money, mode }: { money: State["money"]; mode: State["mode"] | null }) {
   const [q, setQ] = useState(""),
     [r, setR] = useState<{
-      sol: number;
+      symbol: string;
+      amount: number;
       count: number;
-      list: { sig: string; time: number; sol: number }[];
+      list: { sig: string; time: number; amount: number }[];
     } | null>(null),
     [e, setE] = useState(""),
     [busy, setBusy] = useState(false);
@@ -744,9 +745,9 @@ function Payouts({ money, mode }: { money: State["money"]; mode: State["mode"] |
       {r && (
         <div className="found">
           <p>
-            <b>{rewardAmount(r.sol)}</b> over {num(r.count)} {r.count === 1 ? "payout" : "payouts"}
+            <b>{rewardAmount(r.amount, r.symbol)}</b> over {num(r.count)} {r.count === 1 ? "payout" : "payouts"}
           </p>
-          <List l={r.list.map((p) => ({ ...p, t: `${rewardAmount(p.sol)}` }))} />
+          <List l={r.list.map((p) => ({ ...p, t: rewardAmount(p.amount, r.symbol) }))} />
         </div>
       )}
       <h3>Latest payouts</h3>
@@ -754,7 +755,7 @@ function Payouts({ money, mode }: { money: State["money"]; mode: State["mode"] |
         <List
           l={money.recent.map((p) => ({
             ...p,
-            t: `${rewardAmount(p.sol)} to ${num(p.holders)} holders${p.txs > 1 ? `, ${p.txs} transactions` : ""}`,
+            t: `${rewardAmount(p.amount, money.symbol)} to ${num(p.holders)} holders${p.txs > 1 ? `, ${p.txs} transactions` : ""}`,
           }))}
         />
       ) : (

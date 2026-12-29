@@ -4,7 +4,7 @@ A 3D ant colony hooked up to real, rented Bitcoin miners. Live at [antmine.live]
 
 The miners work at [solo.ckpool.org](https://solo.ckpool.org/users/bc1qwea4hfcyxpp8ku56k4wum7w28px36p7nakjywe) under one public Bitcoin address. If they find a block, the top 10 eligible $ANTMINE holders split the reward. The odds are long and a block may never be found.
 
-The ants are a simulation of that work. Once the coin is live, every $5 in Pump.fun holder reward fees hatches another ant. Pump.fun pays those fees to holders.
+The ants are a simulation of that work. Once the coin is live, every $5 in Pump.fun holder reward fees hatches another ant. Pump.fun pays those fees to holders in the paired coin, which is wBTC. The tracker also understands SOL and cbBTC pairs.
 
 ## Check the mining yourself
 
@@ -18,9 +18,9 @@ It only reads public data. It does not run the miners, hold funds or pay out the
 
 ## Launch day
 
-1. Launch ANTMINE on Pump.fun, paired with SOL, with **Holders** selected for creator rewards. That choice is permanent.
+1. Launch ANTMINE on Pump.fun, paired with wBTC, with **Holders** selected for creator rewards. That choice is permanent.
 2. Paste the contract address into `site.config.ts` (and the X handle), then push. The demo switches off, a new colony starts and tracking begins once that commit is deployed to Vercel.
-3. Set `ANTMINE_JACKPOT_EXCLUDE` on Vercel to the bonding curve, liquidity pool, dev, team and treasury addresses, separated by commas. The leaderboard excludes nobody until this is set.
+3. Set `ANTMINE_JACKPOT_EXCLUDE` on Vercel to every dev, team and treasury wallet, separated by commas. Pump.fun's bonding curve and trading pool are left out automatically. Other pools and project wallets are not left out until they are listed here.
 
 ## How it fits together
 

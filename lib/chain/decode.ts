@@ -1,7 +1,8 @@
 /** Reads Pump.fun's own on-chain events, using the layouts from its published IDL (pump-public-docs e244b35). */
 import bs58 from "bs58"; import { PublicKey } from "@solana/web3.js";
 import pump from "./idl/pump.json" with { type: "json" }; import amm from "./idl/pump_amm.json" with { type: "json" };
-export const PUMP = pump.program, AMM = amm.program, WSOL = "So11111111111111111111111111111111111111112";
+import { WSOL } from "./quote.ts"; export { WSOL };
+export const PUMP = pump.program, AMM = amm.program;
 type T = string | { array: [T, number] } | { vec: T } | { defined: { name: string } } | { option: T };
 type Idl = { program: string; events: Record<string, number[]>; accounts: Record<string, number[]>; types: Record<string, { name: string; type: T }[]> };
 export type Rec = Record<string, any>;
@@ -44,9 +45,9 @@ export function decodeAccount(kind: "BondingCurve" | "Pool" | "Global", data: Bu
   const idl = (kind === "Pool" ? amm : pump) as unknown as Idl; if (!same(data, idl.accounts[kind])) return null; return fields(idl.types[kind], new Reader(data.subarray(8)), idl);
 }
 const pda = (seeds: (Buffer | Uint8Array)[], program: string) => PublicKey.findProgramAddressSync(seeds, new PublicKey(program))[0].toBase58();
-export function addresses(mint: string) {
+export function addresses(mint: string, quote = WSOL) {
   const m = new PublicKey(mint).toBuffer(); const auth = new PublicKey(pda([Buffer.from("pool-authority"), m], PUMP)).toBuffer();
-  return { curve: pda([Buffer.from("bonding-curve"), m], PUMP), rewards: pda([Buffer.from("holder-rewards"), m], PUMP), pool: pda([Buffer.from("pool"), Buffer.from([0, 0]), auth, m, new PublicKey(WSOL).toBuffer()], AMM) };
+  return { curve: pda([Buffer.from("bonding-curve"), m], PUMP), rewards: pda([Buffer.from("holder-rewards"), m], PUMP), pool: pda([Buffer.from("pool"), Buffer.from([0, 0]), auth, m, new PublicKey(quote).toBuffer()], AMM) };
 }
 /** Coins that Pump.fun has just paid holders of, newest first. */
 export const paidMints = (tx: RawTx) => { const keys = [...tx.transaction.message.accountKeys, ...(tx.meta?.loadedAddresses?.writable ?? []), ...(tx.meta?.loadedAddresses?.readonly ?? [])]; return tx.transaction.message.instructions.filter((ix) => keys[ix.programIdIndex] === PUMP && same(Buffer.from(bs58.decode(ix.data)), DISTRIBUTE) && keys[ix.accounts[5]] === WSOL).map((ix) => keys[ix.accounts[2]]); };
