@@ -131,3 +131,11 @@ test("Pump.fun's curve and pool never take a jackpot place, with no setup", asyn
   const { holders } = await (await GET()).json();
   assert.deepEqual(holders.map((h: { owner: string }) => h.owner), ["holder"]);
 });
+
+test("an address that is not on-chain yet still counts as before launch", async (t) => {
+  const env = { ...process.env };
+  t.after(() => { process.env = env; });
+  process.env.ANTMINE_MINT = "mint";
+  t.mock.method(globalThis, "fetch", async () => Response.json({ error: { code: -32602, message: "Invalid param: could not find account" } }));
+  assert.equal((await (await GET()).json()).status, "prelaunch");
+});

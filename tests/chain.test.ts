@@ -94,4 +94,13 @@ test("a wBTC pair: fees are valued in Bitcoin at 8 decimals, hatch one worker pe
   const c = Colony.restore((await r.db<any>("colony", { p_id: `live-${MINT}`, p_with_snapshot: true })).snapshot); assert.equal(c.n, 12 + 12);
 });
 test("an unsupported pairing is refused instead of being counted at the wrong price", opt, async () => { const r = await rig("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"); assert.match((await checkCoin(r.deps.rpc, MINT)).reason!, /does not support/); });
+test("with the address set before launch the demo keeps running, then the live colony takes over by itself", { ...opt, timeout: 120000 }, async () => {
+  const r = await rig(WBTC), account = r.deps.rpc.account, s = () => Math.floor(r.now() / 1000); r.deps.rpc.account = async () => null;
+  for (let i = 0; i < 2; i++) { const o: any = await runKeeper(r.deps, MINT); assert.equal(o.error, null); assert.ok(o.demo.tick > 0); assert.equal((await r.money()).coin.prelaunch, true); r.tick(60000); }
+  assert.equal(await r.db("colony", { p_id: `live-${MINT}`, p_with_snapshot: false }), null);
+  r.deps.rpc.account = account; r.put(A.curve, tx(sigOf(), 5, s(), [{ p: PUMP, data: trade(s(), 20000, { quote_mint: new PublicKey(WBTC) }) }])); // first buys, before the keeper notices the launch
+  r.deps.price = async (m, q) => m.map((minute) => ({ minute, usd: scaled(50000, q), source: "coinbase" as const }));
+  const o: any = await runKeeper(r.deps, MINT); assert.equal(o.error, null); assert.equal(o.coin.ok, true); assert.equal(o.demo, undefined); const m = await r.money(); assert.ok(!m.coin.prelaunch); assert.equal(+m.totals.fee_usd_micros, 10_000_000);
+  assert.ok(await r.db("colony", { p_id: `live-${MINT}`, p_with_snapshot: false }));
+});
 void decodeAccount; void swap;

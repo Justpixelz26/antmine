@@ -18,8 +18,8 @@ It only reads public data. It does not run the miners, hold funds or pay out the
 
 ## Launch day
 
-1. Launch ANTMINE on Pump.fun, paired with wBTC, with **Holders** selected for creator rewards. That choice is permanent.
-2. Paste the contract address into `site.config.ts` (and the X handle), then push. The demo switches off, a new colony starts and tracking begins once that commit is deployed to Vercel.
+1. The contract address and X handle are set in `site.config.ts`. Before the coin exists the demo colony keeps running. Within about a minute of launch the live colony takes over by itself.
+2. Launch ANTMINE on Pump.fun, paired with wBTC, with **Holders** selected for creator rewards. That choice is permanent.
 3. Set `ANTMINE_JACKPOT_EXCLUDE` on Vercel to every dev, team and treasury wallet, separated by commas. Pump.fun's bonding curve and trading pool are left out automatically. Other pools and project wallets are not left out until they are listed here.
 
 ## How it fits together

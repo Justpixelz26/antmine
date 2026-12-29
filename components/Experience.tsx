@@ -41,6 +41,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
     if (ready) mine.current?.setMining(btc.data);
   }, [ready, btc.data]);
   const loaded = useRef(0),
+    colonyOf = useRef(0),
     playback = useRef(1);
   const pull = useCallback(async (full: boolean) => {
     try {
@@ -51,6 +52,14 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
       const { snapshot, ...rest } = j;
       setState(rest);
       setErr("");
+      // At launch the demo hands over to the live colony. Open pages switch without a reload.
+      if (!full && loaded.current && j.mode !== "waiting" && j.genesis !== colonyOf.current) {
+        loaded.current = 0;
+        playback.current = 1;
+        setSpeed(1);
+        mine.current?.setSpeed(1);
+        return pull(true);
+      }
       if (full && snapshot && (playback.current === 1 || !loaded.current)) {
         mine.current?.post({
           type: "load",
@@ -61,6 +70,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
           now,
         });
         loaded.current = Date.now();
+        colonyOf.current = j.genesis;
       } else if (!full) mine.current?.post({ type: "events", events: j.events });
       return j.mode;
     } catch (e) {
@@ -150,7 +160,8 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
     };
   }, [pull]);
   const m = state?.money ?? null,
-    demo = state?.mode === "demo";
+    demo = state?.mode === "demo",
+    launched = !!mint && state?.mode === "live";
   function toggle(p: Panel) {
     mine.current?.watch(-1);
     setPick(null);
@@ -242,8 +253,18 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
         {timeline}
         {colony}
         {x && <a href={"https://x.com/" + x}>@{x} ↗</a>}{" "}
-        {mint && <a href={"https://pump.fun/coin/" + mint}>Buy on Pump.fun ↗</a>}
+        {launched && <a href={"https://pump.fun/coin/" + mint}>Buy on Pump.fun ↗</a>}
       </aside>
+      {mint && (
+        <div className="token">
+          <Address mint={mint} compact />
+          <p>
+            {demo && <span>Not live yet</span>}
+            {launched && <a href={"https://pump.fun/coin/" + mint}>Buy on Pump.fun ↗</a>}
+            {x && <a href={"https://x.com/" + x}>@{x} ↗</a>}
+          </p>
+        </div>
+      )}
       <aside className="right">
         {lottery}
         {jackpot}
@@ -375,7 +396,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
             {panel === "colony" && (
               <div className="stack">
                 {x && <a href={"https://x.com/" + x}>@{x} ↗</a>}{" "}
-                {mint && <a href={"https://pump.fun/coin/" + mint}>Buy on Pump.fun ↗</a>}
+                {launched && <a href={"https://pump.fun/coin/" + mint}>Buy on Pump.fun ↗</a>}
                 {timeline}
                 {colony}
                 {jackpot}
@@ -400,12 +421,14 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
     </main>
   );
 }
-function Address({ mint }: { mint: string }) {
+function Address({ mint, compact }: { mint: string; compact?: boolean }) {
   const [ok, set] = useState(false);
   return (
     <div className="ca">
+      {compact && <b>CA</b>}
       <code translate="no">{mint}</code>
       <button
+        aria-label="Copy contract address"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(mint);
@@ -416,7 +439,7 @@ function Address({ mint }: { mint: string }) {
           }
         }}
       >
-        {ok ? "Copied" : "Copy address"}
+        {ok ? "Copied" : compact ? "Copy" : "Copy address"}
       </button>
     </div>
   );

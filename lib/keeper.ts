@@ -4,13 +4,13 @@ import { Rpc } from "./chain/rpc.ts"; import type { Price } from "./chain/price.
 import { Colony, SYNC_TICKS, TICK_MS, type Ev, type Snapshot } from "./sim/engine.ts";
 import { DEMO, DEMO_HEADSTART, DEMO_SEED, demoEvents } from "./demo.ts"; import type { Db } from "./db.ts";
 export const LEAD_TICKS = 160; // a change is announced 40 seconds ahead, so every open page applies it on the same tick
-export type Coin = { mint: string; ok: boolean; reason?: string; launched: number; graduated: boolean; /** Mint of the coin it is paired with. */ quote?: string };
+export type Coin = { mint: string; ok: boolean; reason?: string; launched: number; graduated: boolean; /** Mint of the coin it is paired with. */ quote?: string; /** The address is set but the coin does not exist on-chain yet. */ prelaunch?: boolean };
 export type Deps = { db: Db; rpc: Pick<Rpc, "signatures" | "tx" | "account">; price: (m: number[], q: Quote) => Promise<Price[]>; now?: () => number; budgetMs?: number; usdPerAnt: number };
 const minute = (t: number) => Math.floor(t / 60) * 60;
 
 export async function checkCoin(rpc: Deps["rpc"], mint: string): Promise<Coin> {
   const acc = await rpc.account(addresses(mint).curve); const no = (reason: string): Coin => ({ mint, ok: false, reason, launched: 0, graduated: false });
-  if (!acc) return no("No Pump.fun coin was found at this address yet"); if (acc.owner !== PUMP) return no("This address is not a Pump.fun coin");
+  if (!acc) return { ...no("No Pump.fun coin was found at this address yet"), prelaunch: true }; if (acc.owner !== PUMP) return no("This address is not a Pump.fun coin");
   const c = decodeAccount("BondingCurve", acc.data); if (!c) return no("This coin could not be read");
   if (!c.is_holder_reward) return no("This coin was not launched with Pump.fun holder rewards"); const quote = quoteOf(c.quote_mint)?.mint; if (!quote) return no("This coin is paired with something the tracker does not support yet");
   let graduated = false; if (c.complete) { const p = await rpc.account(addresses(mint, quote).pool); graduated = !!p && p.owner === AMM; }
@@ -65,7 +65,9 @@ export async function runKeeper(d: Deps, mint: string) {
     if (!mint) out.demo = await advance(d, DEMO, DEMO_SEED, t0 - DEMO_HEADSTART * TICK_MS, demoEvents, t0 + budget);
     else {
       if (!coin || coin.mint !== mint || !coin.ok || (!coin.graduated && s.run % 5 === 0)) { const c = await checkCoin(d.rpc, mint); coin = { ...c, launched: coin?.mint === mint && coin.launched ? coin.launched : c.ok ? t0 : 0 }; }
-      out.coin = coin; if (!coin.ok) throw new Error(coin.reason);
+      out.coin = coin;
+      if (coin.prelaunch) { out.demo = await advance(d, DEMO, DEMO_SEED, t0 - DEMO_HEADSTART * TICK_MS, demoEvents, t0 + budget); await d.db("end", { p_error: null, p_coin: coin }); return { ...out, error, ms: now() - t0 }; }
+      if (!coin.ok) throw new Error(coin.reason);
       out.chain = await syncChain(d, mint, s, t0 + budget * 0.7, quoteOf(coin.quote)!).catch((e) => { error = `chain: ${e.message}`; return error; });
       const id = `live-${mint}`, tick = Math.max(8, Math.ceil(((now() - coin.launched) / TICK_MS + LEAD_TICKS) / SYNC_TICKS) * SYNC_TICKS);
       out.hatched = await d.db("hatch", { p_mint: mint, p_colony: id, p_micros: d.usdPerAnt * 1e6, p_tick: tick, p_since: Math.floor(coin.launched / 1000) - 60, p_now: Math.floor(now() / 1000) });

@@ -5,6 +5,7 @@ import { site } from "../../../site.config.ts";
 
 export const dynamic = "force-dynamic";
 
+class NotLaunched extends Error {}
 type Account = { address: string; amount: string; decimals: number };
 type Parsed = { data: { parsed: { info: { owner: string } } } };
 
@@ -39,6 +40,7 @@ async function readHolders(mint: string, url: string) {
     });
     if (!response.ok) throw Error();
     const data = await response.json();
+    if (/could not find account/i.test(data.error?.message ?? "")) throw new NotLaunched();
     if (data.error || !Array.isArray(data.result?.value)) throw Error();
     return data.result.value;
   }
@@ -66,14 +68,14 @@ function respond(data: Leaderboard) {
 export async function GET() {
   const mint = process.env.ANTMINE_MINT?.trim() || site.mint.trim();
   const jackpotBtc = JACKPOT_BTC;
-  if (!mint) {
-    return respond({ status: "prelaunch", message: "Leaderboard goes live at launch", jackpotBtc, holders: [] });
-  }
+  const prelaunch = () => respond({ status: "prelaunch", message: "Leaderboard goes live at launch", jackpotBtc, holders: [] });
+  if (!mint) return prelaunch();
   for (const url of rpcEndpoints()) {
     try {
       const holders = await readHolders(mint, url);
       return respond({ status: "live", mint, jackpotBtc, holders, updatedAt: new Date().toISOString() });
-    } catch {
+    } catch (e) {
+      if (e instanceof NotLaunched) return prelaunch();
       // Restart both reads on the next endpoint without exposing provider details.
       continue;
     }
