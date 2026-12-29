@@ -1,11 +1,26 @@
 # Antmine
 
-A live ant mine on Solana. Every $5 in real Pump.fun holder reward fees hatches another worker. Pump.fun pays the fees to holders.
+A 3D ant colony hooked up to real, rented Bitcoin miners. Live at [antmine.live](https://antmine.live).
+
+The miners work at [solo.ckpool.org](https://solo.ckpool.org/users/bc1qwea4hfcyxpp8ku56k4wum7w28px36p7nakjywe) under one public Bitcoin address. If they find a block, the top 10 eligible $ANTMINE holders split the reward. The odds are long and a block may never be found.
+
+The ants are a simulation of that work. Once the coin is live, every $5 in Pump.fun holder reward fees hatches another ant. Pump.fun pays those fees to holders.
+
+## Check the mining yourself
+
+- **Pool stats:** [the pool's own page for our address](https://solo.ckpool.org/users/bc1qwea4hfcyxpp8ku56k4wum7w28px36p7nakjywe). It shows hashrate, shares and the best share so far, and Antmine can't edit it.
+- **Payout address:** [on mempool.space](https://mempool.space/address/bc1qwea4hfcyxpp8ku56k4wum7w28px36p7nakjywe). It stays empty until a block is found.
+- **What the site shows:** [antmine.live/api/btc-mining](https://antmine.live/api/btc-mining), read by `lib/btc-mining.ts`, which also works out the odds.
+
+## What the code does not do
+
+It only reads public data. It does not run the miners, hold funds or pay out the jackpot. Those are done by hand by the project, and no contract enforces the payout.
 
 ## Launch day
 
 1. Launch ANTMINE on Pump.fun, paired with SOL, with **Holders** selected for creator rewards. That choice is permanent.
-2. Paste the contract address into `site.config.ts` (and the X handle), then push. The demo switches off, a new colony starts and tracking begins.
+2. Paste the contract address into `site.config.ts` (and the X handle), then push. The demo switches off, a new colony starts and tracking begins once that commit is deployed to Vercel.
+3. Set `ANTMINE_JACKPOT_EXCLUDE` on Vercel to the bonding curve, liquidity pool, dev, team and treasury addresses, separated by commas. The leaderboard excludes nobody until this is set.
 
 ## How it fits together
 
@@ -15,7 +30,9 @@ A live ant mine on Solana. Every $5 in real Pump.fun holder reward fees hatches 
 | Reads Pump.fun's on-chain events and payouts | `lib/chain/decode.ts` |
 | Every-minute job: count fees, hatch workers, advance the colony | `lib/keeper.ts`, `app/api/cron` |
 | Database (schema `antmine`, functions `antmine_*`) | `supabase/schema.sql` |
-| Renderer | `lib/view/mine.ts` |
+| Bitcoin pool stats and odds | `lib/btc-mining.ts`, `app/api/btc-mining` |
+| Jackpot leaderboard | `lib/top-holders.ts`, `app/api/top-holders` |
+| 3D colony | `lib/view/` |
 | Artwork source (Blender through `bpy`) | `art/` |
 
 `npm test` runs the simulation and chain tests. The chain tests need Pump.fun's public IDL files next to the repo and skip themselves otherwise.
