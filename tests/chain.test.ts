@@ -2,8 +2,8 @@ import test from "node:test"; import assert from "node:assert/strict"; import fs
 import bs58 from "bs58"; import { PGlite } from "@electric-sql/pglite";
 import { AMM, PUMP, addresses, decodeAccount, decodeEvent, readTx, type RawTx } from "../lib/chain/decode.ts"; import { runKeeper, type Deps } from "../lib/keeper.ts"; import type { Db } from "../lib/db.ts"; import { Colony } from "../lib/sim/engine.ts";
 const require = createRequire(import.meta.url); const sdk = require("@pump-fun/pump-sdk"), swap = require("@pump-fun/pump-sdk/swap"), anchor = require("@coral-xyz/anchor"), BN = require("bn.js"), { PublicKey, Keypair } = require("@solana/web3.js");
-const full = (f: string) => JSON.parse(fs.readFileSync(`/root/work/docs/idl/${f}.json`, "utf8"));
-const have = fs.existsSync("/root/work/docs/idl/pump.json"); const pk = () => Keypair.generate().publicKey;
+const full = (f: string) => JSON.parse(fs.readFileSync(`node_modules/@pump-fun/pump-sdk/src/idl/${f}.json`, "utf8"));
+const have = fs.existsSync("node_modules/@pump-fun/pump-sdk/src/idl/pump.json"); const pk = () => Keypair.generate().publicKey;
 const MINT = "RQZdSrfBLk59RDrJkgu1RGhCK3k7nrmzYvcMCzGpump", A = addresses(MINT), SYS = "11111111111111111111111111111111", TAG = Buffer.from([228, 69, 165, 46, 81, 203, 154, 29]);
 const idl = have ? { pump: full("pump"), amm: full("pump_amm") } : null; const coder = (p: "pump" | "amm") => new anchor.BorshCoder(idl![p]);
 /** Encodes with Pump.fun's full official layout, so these tests check our reader against theirs. */
