@@ -14,8 +14,8 @@ test("aggregate raw units by owner and exclude only configured owners or account
     { address: "f", owner: "team", amount: "700" },
   ];
   assert.deepEqual(rankHolders(accounts, 2, "pool, d\nteam"), [
-    { rank: 1, owner: "two", balance: 3.75, pctOfTop10: 75, projectedBtc: 2.34375 },
-    { rank: 2, owner: "one", balance: 1.25, pctOfTop10: 25, projectedBtc: 0.78125 },
+    { rank: 1, owner: "two", balance: 3.75, pctOfTop10: 75, projectedBtc: 2.296875 },
+    { rank: 2, owner: "one", balance: 1.25, pctOfTop10: 25, projectedBtc: 0.765625 },
   ]);
   assert.deepEqual(rankHolders(accounts, 2, "one two pool team"), []);
 });
@@ -29,7 +29,7 @@ test("cut at ten before computing percentages and projected BTC, retaining raw p
   assert.equal(top[0].owner, "owner11");
   assert.equal(top[9].owner, "owner2");
   assert.ok(Math.abs(top.reduce((sum, h) => sum + h.pctOfTop10, 0) - 100) < 1e-10);
-  assert.ok(Math.abs(top.reduce((sum, h) => sum + h.projectedBtc, 0) - 3.125) < 1e-10);
+  assert.ok(Math.abs(top.reduce((sum, h) => sum + h.projectedBtc, 0) - 3.0625) < 1e-10);
 });
 
 test("leaderboard route handles launch, parsed owners and RPC errors", async (t) => {
@@ -54,7 +54,7 @@ test("leaderboard route handles launch, parsed owners and RPC errors", async (t)
   assert.equal(before.status, 200);
   assert.match(before.headers.get("Cache-Control")!, /s-maxage=60/);
   assert.deepEqual(await before.json(), {
-    status: "prelaunch", message: "Leaderboard goes live at launch", jackpotBtc: 3.125, holders: [],
+    status: "prelaunch", message: "Leaderboard goes live at launch", jackpotBtc: 3.0625, holders: [],
   });
   assert.deepEqual(calls, []);
   site.mint = "mint";
@@ -67,7 +67,7 @@ test("leaderboard route handles launch, parsed owners and RPC errors", async (t)
   const failed = await GET();
   assert.equal(failed.status, 200);
   assert.deepEqual(await failed.json(), {
-    status: "unavailable", message: "Leaderboard temporarily unavailable", jackpotBtc: 3.125, holders: [],
+    status: "unavailable", message: "Leaderboard temporarily unavailable", jackpotBtc: 3.0625, holders: [],
   });
 });
 

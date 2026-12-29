@@ -292,7 +292,7 @@ export function Experience({ mint, x }: { mint: string; x: string }) {
             Loads / min<b>{num(info.rate)}</b>
           </span>
           <span>
-            Jackpot<b>3.125 BTC</b>
+            Jackpot<b>3.06 BTC</b>
           </span>
         </button>
       )}
@@ -643,10 +643,10 @@ function How({ mint, payouts }: { mint: string; payouts: () => void }) {
         Your browser displays the colony without mining on your device.
       </p>
       <p>
-        Solo mining is a long-odds lottery. Think of each share as a ticket for the full
+        Solo mining is a long-odds lottery. Think of each share as a ticket for the
         3.125 BTC block subsidy. Only a hash that meets Bitcoin’s network target wins a block.
-        If the colony finds a block, the reward arrives at the colony’s public Bitcoin address below.
-        The top 10 eligible Antmine holders split the 3.125 BTC jackpot pro-rata, paid in wrapped BTC
+        If the colony finds a block, the reward, minus CKPool’s 2% fee, arrives at the colony’s public Bitcoin address below.
+        The top 10 eligible Antmine holders split that jackpot of about 3.06 BTC pro-rata, paid in wrapped BTC
         to their Solana wallets.
       </p>
       <h3>Verify it yourself</h3>

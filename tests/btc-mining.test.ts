@@ -66,7 +66,7 @@ test("prelaunch still returns network and jackpot, without any pool request", as
   assert.equal(v.blockHeight, 900000);
   assert.equal(v.difficulty, 1e14);
   assert.equal(v.nextAdjustment?.difficultyChange, -1);
-  assert.equal(v.jackpotUsd, 250000);
+  assert.equal(v.jackpotUsd, 245000);
 });
 
 test("live stats, canonical verification, caching and stale fallback", async () => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Mining } from "@/lib/btc-mining.ts";
 import { JACKPOT_BTC, type Leaderboard } from "@/lib/top-holders.ts";
 
-const headline = "If the colony hits a block, the top 10 holders split 3.125 BTC";
+const headline = "If the colony hits a block, the top 10 holders split about 3.06 BTC";
 
 function JackpotStats({ data }: { data: Mining | null }) {
   return (
@@ -36,7 +36,7 @@ export function RewardsNote({ payouts, compact }: { payouts: () => void; compact
   return (
     <p className="rewards-note">
       Holders earn wBTC rewards for as long as they hold. The block jackpot is on top
-      {compact ? "." : ": if the colony hits a block, the top 10 holders split 3.125 BTC."}{" "}
+      {compact ? "." : ": if the colony hits a block, the top 10 holders split about 3.06 BTC."}{" "}
       <button className="link" onClick={payouts}>Check wallet ↗</button>
     </p>
   );
@@ -53,7 +53,8 @@ export function Jackpot({ data, payouts }: { data: Mining | null; payouts: () =>
       <h3>Jackpot rules</h3>
       <ol>
         <li>Only the top 10 eligible holders of the Antmine token share the jackpot.</li>
-        <li>The 3.125 BTC is split pro-rata: each of the top 10 gets a share based on how much they hold.</li>
+        <li>The reward is what reaches the colony’s address: the 3.125 BTC subsidy plus transaction fees, minus the pool’s 2% fee. That is about 3.06 BTC before transaction fees.</li>
+        <li>It is split pro-rata: each of the top 10 gets a share based on how much they hold.</li>
         <li>Liquidity pools, the Pump.fun bonding curve, and dev, team and treasury wallets are excluded.</li>
         <li>Holders are snapshotted at the moment the block is found (the block timestamp).</li>
         <li>Winners are paid in wrapped BTC (such as cbBTC) sent to their Solana wallets.</li>

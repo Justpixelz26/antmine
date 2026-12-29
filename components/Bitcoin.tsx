@@ -66,7 +66,7 @@ export function Bitcoin({
         <span aria-hidden>₿</span> BTC Solo Lottery
       </h2>
       <strong>
-        {d?.jackpotBtc ?? "—"} BTC <small>Block subsidy</small>
+        {d?.jackpotBtc ?? "—"} BTC <small>After pool fee</small>
       </strong>
       <div className="btc-price">
         {d?.jackpotUsd ? "≈ $" + Math.round(d.jackpotUsd).toLocaleString("en-US") : "USD —"}

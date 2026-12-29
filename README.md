@@ -58,7 +58,7 @@ must be established separately. The cabinet shows illustrative equipment.
 Active rigs counts pool workers, which may aggregate hardware.
 
 Hashrate windows are H/s. Odds use the shortest available window and assume
-constant difficulty and hashrate. The displayed jackpot is the gross subsidy,
-excluding transaction fees and pool charges. Each server instance coalesces
+constant difficulty and hashrate. The displayed jackpot is the subsidy
+after CKPool's 2% fee, excluding transaction fees. Each server instance coalesces
 requests for 40 seconds. During outages, network readings may be marked delayed
 for up to ten minutes. Unavailable pool readings are never shown as live.

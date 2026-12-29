@@ -1,4 +1,5 @@
-export const JACKPOT_BTC = 3.125;
+/** Block subsidy minus CKPool's 2% fee. Transaction fees would come on top. */
+export const JACKPOT_BTC = 3.0625;
 
 type TokenAccount = { address: string; owner: string; amount: string };
 
