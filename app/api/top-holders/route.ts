@@ -5,7 +5,6 @@ import { site } from "../../../site.config.ts";
 
 export const dynamic = "force-dynamic";
 
-class NotLaunched extends Error {}
 type Account = { address: string; amount: string; decimals: number };
 type Parsed = { data: { parsed: { info: { owner: string } } } };
 
@@ -40,7 +39,6 @@ async function readHolders(mint: string, url: string) {
     });
     if (!response.ok) throw Error();
     const data = await response.json();
-    if (/could not find account/i.test(data.error?.message ?? "")) throw new NotLaunched();
     if (data.error || !Array.isArray(data.result?.value)) throw Error();
     return data.result.value;
   }
@@ -59,6 +57,26 @@ async function readHolders(mint: string, url: string) {
   return rankHolders(accounts, decimals, [...pumpAccounts(mint), process.env.ANTMINE_JACKPOT_EXCLUDE ?? ""].join(" "));
 }
 
+/** Providers word a missing coin differently, so ask directly whether the address holds anything yet. */
+async function notLaunched(mint: string) {
+  for (const url of rpcEndpoints()) {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [mint, { encoding: "base64" }] }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = await response.json();
+      if (data.result) return data.result.value === null;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
 function respond(data: Leaderboard) {
   return Response.json(data, {
     headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" },
@@ -74,11 +92,11 @@ export async function GET() {
     try {
       const holders = await readHolders(mint, url);
       return respond({ status: "live", mint, jackpotBtc, holders, updatedAt: new Date().toISOString() });
-    } catch (e) {
-      if (e instanceof NotLaunched) return prelaunch();
+    } catch {
       // Restart both reads on the next endpoint without exposing provider details.
       continue;
     }
   }
+  if (await notLaunched(mint)) return prelaunch();
   return respond({ status: "unavailable", message: "Leaderboard temporarily unavailable", jackpotBtc, holders: [] });
 }

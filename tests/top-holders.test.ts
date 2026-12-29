@@ -136,6 +136,9 @@ test("an address that is not on-chain yet still counts as before launch", async 
   const env = { ...process.env };
   t.after(() => { process.env = env; });
   process.env.ANTMINE_MINT = "mint";
-  t.mock.method(globalThis, "fetch", async () => Response.json({ error: { code: -32602, message: "Invalid param: could not find account" } }));
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) =>
+    JSON.parse(String(init.body)).method === "getAccountInfo"
+      ? Response.json({ result: { value: null } })
+      : Response.json({ error: { code: -32602, message: "worded any way" } }, { status: 400 }));
   assert.equal((await (await GET()).json()).status, "prelaunch");
 });
